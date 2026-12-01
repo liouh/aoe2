@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type MapResourceType, type MatchInfo, type TimelineEvent } from "@/lib/replayProcessor";
+import { type KingTrack, type MapResourceType, type MatchInfo, type TimelineEvent } from "@/lib/replayProcessor";
 import { Select, type SelectOption } from "./Select";
 import { TERRAIN_MINIMAP_COLORS } from "@/lib/terrainMappings";
 import {
@@ -23,6 +23,8 @@ const MINIMAP_ICON_SIZE_MIN_MOBILE = 16;
 const MINIMAP_ICON_SIZE_MIN_DESKTOP = 24;
 const MINIMAP_ICON_SCALE_FACTOR = 2.4;
 const MINIMAP_LANDMARK_ICON_BORDER_WIDTH = 16;
+const MINIMAP_KING_ICON_SCALE = 0.8;
+const MINIMAP_KING_LANDMARK_CENTER_Y_OFFSET = 0.22;
 
 const MINIMAP_EMOJI_SCALE = 0.2;
 const MINIMAP_EMOJI_ALPHA = 0.9;
@@ -80,18 +82,18 @@ const MINIMAP_RESOURCE_COLORS = {
 const MINIMAP_RESOURCE_HIGHLIGHT_PERCENT = 15;
 const MINIMAP_RESOURCE_SHADOW_PERCENT = -30;
 
-const DEFAULT_LAYERS = ["terrain", "obstacles", "resources", "relics", "landmark_icons", "footprints", "farms", "icons", "gatherpoints", "flares", "moves"];
+const DEFAULT_LAYERS = ["terrain", "obstacles", "resources", "relics", "landmark_icons", "kings", "footprints", "farms", "icons", "gatherpoints", "flares", "moves"];
 
 const VIEW_OPTIONS = [
   {
     id: "activity",
     label: "Activity view",
-    layers: ["footprints", "farms", "icons", "gatherpoints", "flares", "moves"],
+    layers: ["kings", "footprints", "farms", "icons", "gatherpoints", "flares", "moves"],
   },
   {
     id: "classic",
     label: "Classic view",
-    layers: ["terrain", "obstacles", "footprints", "icons", "gatherpoints", "flares"],
+    layers: ["terrain", "obstacles", "kings", "footprints", "icons"],
   },
   {
     id: "default",
@@ -106,7 +108,7 @@ const VIEW_OPTIONS = [
   {
     id: "moves",
     label: "Unit moves view",
-    layers: ["terrain", "landmark_icons", "moves"],
+    layers: ["terrain", "landmark_icons", "kings", "moves"],
   },
   {
     id: "zen",
@@ -119,6 +121,7 @@ interface MinimapProps {
   replay: any;
   matchInfo: MatchInfo | null;
   events: TimelineEvent[];
+  kingTracks?: KingTrack[];
   mapResources: Record<string, MapResourceType>;
   mapCliffs?: Record<string, boolean>;
   duration: number;
@@ -169,6 +172,7 @@ export function Minimap({
   replay,
   matchInfo,
   events,
+  kingTracks = [],
   mapResources,
   mapCliffs,
   duration,
@@ -235,6 +239,14 @@ export function Minimap({
   const entityLookupRef = useRef<{
     tileToAnchor: Map<string, string>;
     buildings: Map<string, TimelineEvent>;
+    kings: Array<{
+      x: number;
+      y: number;
+      radius: number;
+      playerId: number;
+      label: string;
+      anchorKey?: string;
+    }>;
     isoScale: number;
     isoOriginX: number;
     isoOriginY: number;
@@ -243,6 +255,7 @@ export function Minimap({
   }>({
     tileToAnchor: new Map(),
     buildings: new Map(),
+    kings: [],
     isoScale: 1,
     isoOriginX: 0,
     isoOriginY: 0,
@@ -255,14 +268,42 @@ export function Minimap({
   const [isMobile, setIsMobile] = useState(false);
   const [resizeKey, setResizeKey] = useState(0);
 
+  const hasKings = kingTracks.length > 0;
+
+  const minimapViewOptions: SelectOption<string>[] = useMemo(() => {
+    const opts: SelectOption<string>[] = [
+      { id: "terrain", label: "Terrain" },
+      { id: "obstacles", label: "Obstacles" },
+      { id: "resources", label: "Resources" },
+      { id: "relics", label: "Relics" },
+      { id: "landmark_icons", label: "TC + castle markers" },
+    ];
+    if (hasKings) {
+      opts.push({ id: "kings", label: "Kings" });
+    }
+    opts.push(
+      { id: "footprints", label: "Buildings" },
+      { id: "farms", label: "▸ Farms + fish traps" },
+      { id: "icons", label: "▸ Building icons" },
+      { id: "gatherpoints", label: "Gather points" },
+      { id: "flares", label: "Flares" },
+      { id: "moves", label: "Unit movements" },
+    );
+    return opts;
+  }, [hasKings]);
 
   const currentViewId = useMemo(() => {
-    const matched = VIEW_OPTIONS.find(p =>
-      p.layers.length === minimapViewFilters.length &&
-      p.layers.every(layer => minimapViewFilters.includes(layer))
-    );
+    const availableIds = new Set(minimapViewOptions.map(o => o.id));
+    const activeFiltered = minimapViewFilters.filter(l => availableIds.has(l));
+    const matched = VIEW_OPTIONS.find(p => {
+      const viewFiltered = p.layers.filter(l => availableIds.has(l));
+      return (
+        viewFiltered.length === activeFiltered.length &&
+        viewFiltered.every(layer => activeFiltered.includes(layer))
+      );
+    });
     return matched ? matched.id : "custom";
-  }, [minimapViewFilters]);
+  }, [minimapViewFilters, minimapViewOptions]);
 
   const viewSelectOptions: SelectOption<string>[] = useMemo(() => {
     return VIEW_OPTIONS.map(p => ({
@@ -277,20 +318,6 @@ export function Minimap({
       setMinimapViewFilters(view.layers);
     }
   };
-
-  const minimapViewOptions: SelectOption<string>[] = [
-    { id: "terrain", label: "Terrain" },
-    { id: "obstacles", label: "Obstacles" },
-    { id: "resources", label: "Resources" },
-    { id: "relics", label: "Relics" },
-    { id: "landmark_icons", label: "TC + castle markers" },
-    { id: "footprints", label: "Buildings" },
-    { id: "farms", label: "▸ Farms + fish traps" },
-    { id: "icons", label: "▸ Building icons" },
-    { id: "gatherpoints", label: "Gather points" },
-    { id: "flares", label: "Flares" },
-    { id: "moves", label: "Unit movements" },
-  ];
 
   const toggleFullscreen = (value?: boolean) => {
     const next = value ?? !isFullscreen;
@@ -370,6 +397,7 @@ export function Minimap({
   const showBuildingOutlines = minimapViewFilters.includes("footprints");
   const showBuildingIcons = minimapViewFilters.includes("icons");
   const showLandmarkIcons = minimapViewFilters.includes("landmark_icons");
+  const showKings = hasKings && minimapViewFilters.includes("kings");
   const showFarms = minimapViewFilters.includes("farms");
   const showUnits = minimapViewFilters.includes("moves");
   const showGatherpoints = minimapViewFilters.includes("gatherpoints");
@@ -389,11 +417,34 @@ export function Minimap({
     const {
       tileToAnchor,
       buildings,
+      kings,
       isoScale,
       isoOriginX,
       isoOriginY,
       sizeX,
     } = entityLookupRef.current;
+
+    if (showKings && kings.length > 0) {
+      let closestKing: (typeof kings)[number] | null = null;
+      let closestDist = Infinity;
+      for (const k of kings) {
+        const d = Math.hypot(mouseX - k.x, mouseY - k.y);
+        if (d <= k.radius && d < closestDist) {
+          closestDist = d;
+          closestKing = k;
+        }
+      }
+      if (closestKing) {
+        setHoveredEntity({
+          name: closestKing.label,
+          playerId: closestKing.playerId,
+          type: "unit",
+          anchorKey: closestKing.anchorKey,
+        });
+        setTooltipPos({ x: clientX, y: clientY });
+        return;
+      }
+    }
 
     const relX = mouseX - isoOriginX;
     const relY = mouseY - isoOriginY;
@@ -424,7 +475,7 @@ export function Minimap({
     } else {
       setHoveredEntity(null);
     }
-  }, [showFarms, showBuildingOutlines]);
+  }, [showFarms, showBuildingOutlines, showKings]);
 
   useEffect(() => {
     if (!hoveredEntity) return;
@@ -1349,6 +1400,9 @@ export function Minimap({
     const castlePath = new Path2D(
       "M25,85 H75 V40 L85,40 V15 H70 V25 H60 V15 H40 V25 H30 V15 H15 V40 L25,40 Z"
     );
+    const kingCrownPath = new Path2D(
+      "M20,78 H80 L88,30 L65,54 L50,20 L35,54 L12,30 Z"
+    );
 
     const getBuildingEmoji = (id?: number) => {
       const name = getBuildingName(id);
@@ -1763,9 +1817,132 @@ export function Minimap({
       context.globalAlpha = 1;
     }
 
+    const renderedKings: Array<{
+      x: number;
+      y: number;
+      radius: number;
+      playerId: number;
+      label: string;
+      anchorKey?: string;
+    }> = [];
+
+    if (showKings && kingTracks.length > 0) {
+      const landmarkBaseSize = Math.max(minIconSize, isoScale * MINIMAP_ICON_SCALE_FACTOR);
+
+      for (const track of kingTracks) {
+        if (track.eliminatedAt !== undefined && selectedTime >= track.eliminatedAt) {
+          continue;
+        }
+        const segs = track.segments;
+        if (!segs || segs.length === 0) continue;
+
+        let seg = segs[segs.length - 1];
+        if (selectedTime <= segs[0].startTime) {
+          seg = segs[0];
+        } else if (selectedTime < seg.endTime) {
+          let lo = 0;
+          let hi = segs.length - 1;
+          while (lo <= hi) {
+            const mid = (lo + hi) >> 1;
+            const candidate = segs[mid];
+            if (selectedTime < candidate.startTime) {
+              hi = mid - 1;
+            } else if (selectedTime > candidate.endTime) {
+              lo = mid + 1;
+            } else {
+              seg = candidate;
+              break;
+            }
+          }
+        }
+
+        let kx: number;
+        let ky: number;
+        if (selectedTime <= seg.startTime) {
+          kx = seg.x0;
+          ky = seg.y0;
+        } else if (selectedTime >= seg.endTime) {
+          kx = seg.x1;
+          ky = seg.y1;
+        } else {
+          const span = seg.endTime - seg.startTime;
+          const t = span > 1e-6 ? (selectedTime - seg.startTime) / span : 1;
+          kx = seg.x0 + (seg.x1 - seg.x0) * t;
+          ky = seg.y0 + (seg.y1 - seg.y0) * t;
+        }
+
+        if (kx < 0 || ky < 0 || kx > (sizeX ?? 120) || ky > (sizeY ?? 120)) continue;
+
+        const isGarrisoned = seg.garrisonedBuildingId !== undefined;
+        let centerPos: { x: number; y: number };
+        let kingIconSize: number;
+        let label = "King";
+        let matchedAnchorKey: string | undefined;
+
+        if (isGarrisoned) {
+          const tileKey = `${Math.floor(kx)},${Math.floor(ky)}`;
+          matchedAnchorKey = tileToAnchor.get(tileKey);
+          const liveBuilding = matchedAnchorKey ? anchorToEvent.get(matchedAnchorKey) : undefined;
+          const bSourceX = liveBuilding?.x ?? kx;
+          const bSourceY = liveBuilding?.y ?? ky;
+          const bTypeId = liveBuilding?.buildingTypeId ?? seg.garrisonedBuildingTypeId;
+          const bName = bTypeId !== undefined ? getBuildingName(bTypeId) : "";
+          const isLandmark = bName.includes("Town Center") || bName.includes("Castle");
+
+          if (bTypeId !== undefined) {
+            const anchorX = Math.max(0, Math.min((sizeX ?? 120) - 1, Math.floor(bSourceX)));
+            const anchorY = Math.max(0, Math.min((sizeY ?? 120) - 1, Math.floor(bSourceY)));
+            const footprint = getBuildingFootprint(bTypeId);
+            const baseX = Math.max(0, anchorX - Math.floor(footprint.w / 2));
+            const baseY = Math.max(0, anchorY - Math.floor(footprint.h / 2));
+            centerPos = toCanvas(baseX + footprint.w / 2, baseY + footprint.h / 2);
+          } else {
+            centerPos = toCanvas(kx, ky);
+          }
+
+          if (isLandmark && showLandmarkIcons) {
+            centerPos = {
+              x: centerPos.x,
+              y: centerPos.y - landmarkBaseSize * MINIMAP_KING_LANDMARK_CENTER_Y_OFFSET,
+            };
+          }
+
+          kingIconSize = landmarkBaseSize * MINIMAP_KING_ICON_SCALE;
+          label = bName && bName !== "Unknown Building" ? `King (${bName})` : "King (Garrisoned)";
+        } else {
+          centerPos = toCanvas(kx, ky);
+          kingIconSize = landmarkBaseSize * MINIMAP_KING_ICON_SCALE;
+        }
+
+        const color = getPlayerColor(track.playerId);
+        const outline = getPlayerOutline(track.playerId);
+
+        context.save();
+        context.translate(centerPos.x - kingIconSize / 2, centerPos.y - kingIconSize / 2);
+        context.scale(kingIconSize / 100, kingIconSize / 100);
+        context.fillStyle = color;
+        context.lineWidth = MINIMAP_LANDMARK_ICON_BORDER_WIDTH;
+        context.lineJoin = "round";
+        context.strokeStyle = outline;
+        context.stroke(kingCrownPath);
+        context.fill(kingCrownPath);
+        context.restore();
+
+        renderedKings.push({
+          x: centerPos.x,
+          y: centerPos.y,
+          radius: Math.max(8, kingIconSize * 0.45),
+          playerId: track.playerId,
+          label,
+          anchorKey: matchedAnchorKey,
+        });
+      }
+    }
+
     entityLookupRef.current = {
       tileToAnchor: tileToAnchor,
       buildings: anchorToEvent,
+      kings: renderedKings,
       isoScale,
       isoOriginX,
       isoOriginY,
@@ -1782,6 +1959,8 @@ export function Minimap({
     showBuildingOutlines,
     showBuildingIcons,
     showLandmarkIcons,
+    showKings,
+    kingTracks,
     showBuildings,
     showFarms,
     showUnits,

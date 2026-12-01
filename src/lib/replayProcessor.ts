@@ -1032,19 +1032,674 @@ export const extractChatEvents = (
   return chatEvents.sort((a, b) => a.time - b.time);
 };
 
+export type KingSegment = {
+  startTime: number;
+  endTime: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  garrisonedBuildingId?: number;
+  garrisonedBuildingTypeId?: number;
+};
+
+export type KingTrack = {
+  kingId: number;
+  playerId: number;
+  segments: KingSegment[];
+  eliminatedAt?: number;
+};
+
 export type TimelineResult = {
   events: TimelineEvent[];
   mapResources: Record<string, MapResourceType>;
   mapCliffs: Record<string, boolean>;
   chatEvents: ChatEvent[];
+  kingTracks: KingTrack[];
   players?: PlayerSummary[];
+};
+
+const KING_UNIT_TYPE_ID = 434;
+const KING_SPEED_TILES_PER_SECOND = 1.32;
+
+const isGarrisonableBuildingType = (typeId?: number): boolean => {
+  if (typeId === undefined) return false;
+  const name = getBuildingName(typeId).toLowerCase();
+  return (
+    name.includes("town center") ||
+    name.includes("castle") ||
+    name.includes("watch tower") ||
+    name.includes("guard tower") ||
+    name.includes("keep") ||
+    name.includes("donjon") ||
+    name.includes("krepost") ||
+    name.includes("fortified church") ||
+    name.includes("harbor") ||
+    name.includes("fortress")
+  );
+};
+
+export const extractKingTracks = (
+  initialInstances: any[] | undefined,
+  operations: Record<string, unknown>[] | null,
+  players: PlayerSummary[],
+  playerMapping: Map<number, number>
+): KingTrack[] => {
+  if (!initialInstances || initialInstances.length === 0) return [];
+
+  const initialKings = initialInstances.filter(
+    (obj) =>
+      obj &&
+      obj.object_type_id === KING_UNIT_TYPE_ID &&
+      typeof obj.player_id === "number" &&
+      obj.player_id > 0 &&
+      typeof obj.object_id === "number" &&
+      typeof obj.x === "number" &&
+      typeof obj.y === "number"
+  );
+
+  if (initialKings.length === 0) return [];
+
+  const resolveMappedPlayerId = (rawPid: number): number => {
+    const bySlot = players.find((p) => (p.slotId ?? p.id) === rawPid);
+    if (bySlot) return bySlot.id;
+    return playerMapping.get(rawPid) ?? rawPid;
+  };
+
+  type BuildingInfo = { x: number; y: number; playerId?: number; buildingTypeId?: number };
+  const buildingInfoById = new Map<number, BuildingInfo>();
+  const initialGarrisonables: Array<BuildingInfo & { objectId: number }> = [];
+
+  for (const obj of initialInstances) {
+    if (
+      !obj ||
+      typeof obj.object_id !== "number" ||
+      typeof obj.x !== "number" ||
+      typeof obj.y !== "number" ||
+      !isBuildingId(obj.object_type_id)
+    ) {
+      continue;
+    }
+    const mappedPid = typeof obj.player_id === "number" && obj.player_id > 0
+      ? resolveMappedPlayerId(obj.player_id)
+      : obj.player_id;
+    const info: BuildingInfo = {
+      x: obj.x,
+      y: obj.y,
+      playerId: mappedPid,
+      buildingTypeId: obj.object_type_id,
+    };
+    buildingInfoById.set(obj.object_id, info);
+    if (isGarrisonableBuildingType(obj.object_type_id)) {
+      const isDuplicateTcPiece =
+        getBuildingName(obj.object_type_id).includes("Town Center") && obj.object_type_id !== 109;
+      if (!isDuplicateTcPiece) {
+        initialGarrisonables.push({ ...info, objectId: obj.object_id });
+      }
+    }
+  }
+
+  const builtGarrisonables: Array<{
+    time: number;
+    playerId: number;
+    x: number;
+    y: number;
+    buildingTypeId: number;
+  }> = [];
+  const rawInteractHints = new Map<number, { x: number; y: number; time: number }>();
+  const firstGatherpointByBuilding = new Map<number, { x: number; y: number; time: number; playerId: number }>();
+  const eliminatedTimeByPlayerId = new Map<number, number>();
+
+  if (operations) {
+    let lastTime = 0;
+    for (let i = 0; i < operations.length; i++) {
+      const op = operations[i] as any;
+      if (op?.Sync?.checksum) {
+        const sync = op.Sync.checksum;
+        if (typeof sync.current_time_ms === "number" && Array.isArray(sync.player_stats)) {
+          const syncTime = sync.current_time_ms / 1000;
+          if (syncTime > 5) {
+            for (const stat of sync.player_stats) {
+              if (
+                typeof stat.player_id === "number" &&
+                stat.player_id > 0 &&
+                typeof stat.total_objects === "number" &&
+                stat.total_objects === 0
+              ) {
+                const pid = resolveMappedPlayerId(stat.player_id);
+                const prev = eliminatedTimeByPlayerId.get(pid);
+                if (prev === undefined || syncTime < prev) {
+                  eliminatedTimeByPlayerId.set(pid, syncTime);
+                }
+              }
+            }
+          }
+        }
+        continue;
+      }
+
+      const action = op?.Action as Record<string, unknown> | undefined;
+      if (!action) continue;
+      if (action.world_time !== undefined) {
+        lastTime = (pickNumber(action.world_time) ?? 0) / 1000;
+      }
+      const actionData = action.action_data as Record<string, unknown> | undefined;
+      if (!actionData) continue;
+      const actionType = Object.keys(actionData)[0];
+      if (!actionType) continue;
+      const payload = actionData[actionType] as Record<string, any>;
+
+      if (actionType === "Resign") {
+        const rawPid = pickNumber(payload?.player_id);
+        if (rawPid !== undefined && rawPid > 0) {
+          const pid = resolveMappedPlayerId(rawPid);
+          const prev = eliminatedTimeByPlayerId.get(pid);
+          if (prev === undefined || lastTime < prev) {
+            eliminatedTimeByPlayerId.set(pid, lastTime);
+          }
+        }
+        continue;
+      }
+
+      const rawPid = pickNumber(payload?.player_id);
+      if (!rawPid) continue;
+      const pid = resolveMappedPlayerId(rawPid);
+
+      if (actionType === "Build" && Array.isArray(payload.data) && payload.data.length >= 28) {
+        const parsed = parseActionData("Build", payload.data);
+        if (
+          parsed &&
+          "x" in parsed &&
+          typeof parsed.x === "number" &&
+          typeof parsed.y === "number" &&
+          "buildingTypeId" in parsed &&
+          isGarrisonableBuildingType(parsed.buildingTypeId)
+        ) {
+          builtGarrisonables.push({
+            time: lastTime,
+            playerId: pid,
+            x: parsed.x,
+            y: parsed.y,
+            buildingTypeId: parsed.buildingTypeId!,
+          });
+        }
+      } else if (
+        actionType === "Interact" &&
+        typeof payload.target_id === "number" &&
+        payload.target_id > 0 &&
+        typeof payload.x === "number" &&
+        typeof payload.y === "number" &&
+        payload.x >= 0 &&
+        payload.y >= 0
+      ) {
+        if (!rawInteractHints.has(payload.target_id)) {
+          rawInteractHints.set(payload.target_id, { x: payload.x, y: payload.y, time: lastTime });
+        }
+      } else if (actionType === "Gatherpoint" && Array.isArray(payload.data) && payload.data.length >= 25) {
+        const bytes = Uint8Array.from(payload.data);
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const sel = view.getUint32(0, true);
+        const gx = view.getFloat32(4, true);
+        const gy = view.getFloat32(8, true);
+        const targetId = view.getInt32(12, true);
+        if (sel === 1 && bytes.byteLength >= 25 && gx >= 0 && gy >= 0) {
+          const bId = view.getUint32(bytes.byteLength - 4, true);
+          if (targetId === bId) {
+            rawInteractHints.set(bId, { x: gx, y: gy, time: lastTime });
+          } else if (!firstGatherpointByBuilding.has(bId)) {
+            firstGatherpointByBuilding.set(bId, { x: gx, y: gy, time: lastTime, playerId: pid });
+          }
+        }
+      }
+    }
+  }
+
+  const resolveBuildingInfo = (
+    bId: number,
+    playerId: number,
+    nowT: number,
+    fallbackPos: { x: number; y: number }
+  ): BuildingInfo | undefined => {
+    const existing = buildingInfoById.get(bId);
+    if (existing) return existing;
+
+    const candidates = builtGarrisonables.filter((b) => b.playerId === playerId && b.time <= nowT + 1);
+
+    const hint = rawInteractHints.get(bId);
+    if (hint) {
+      let bestMatch: (typeof builtGarrisonables)[number] | undefined;
+      let bestDist = Infinity;
+      for (const c of candidates) {
+        const d = Math.hypot(c.x - hint.x, c.y - hint.y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestMatch = c;
+        }
+      }
+      const resolved: BuildingInfo =
+        bestMatch && bestDist <= 3.5
+          ? { x: bestMatch.x, y: bestMatch.y, playerId, buildingTypeId: bestMatch.buildingTypeId }
+          : { x: hint.x, y: hint.y, playerId };
+      buildingInfoById.set(bId, resolved);
+      return resolved;
+    }
+
+    const gp = firstGatherpointByBuilding.get(bId);
+    if (gp && candidates.length > 0) {
+      let bestMatch: (typeof builtGarrisonables)[number] | undefined;
+      let bestDist = Infinity;
+      for (const c of candidates) {
+        if (c.time > gp.time + 1) continue;
+        const d = Math.hypot(c.x - gp.x, c.y - gp.y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestMatch = c;
+        }
+      }
+      if (bestMatch && bestDist <= 20) {
+        const resolved: BuildingInfo = {
+          x: bestMatch.x,
+          y: bestMatch.y,
+          playerId,
+          buildingTypeId: bestMatch.buildingTypeId,
+        };
+        buildingInfoById.set(bId, resolved);
+        return resolved;
+      }
+    }
+
+    if (candidates.length > 0) {
+      let bestMatch: (typeof builtGarrisonables)[number] | undefined;
+      let bestDist = Infinity;
+      for (const c of candidates) {
+        const d = Math.hypot(c.x - fallbackPos.x, c.y - fallbackPos.y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestMatch = c;
+        }
+      }
+      if (bestMatch) {
+        return {
+          x: bestMatch.x,
+          y: bestMatch.y,
+          playerId,
+          buildingTypeId: bestMatch.buildingTypeId,
+        };
+      }
+    }
+
+    return undefined;
+  };
+
+  type Waypoint = {
+    x: number;
+    y: number;
+    garrisonBuildingId?: number;
+    garrisonBuildingTypeId?: number;
+  };
+
+  type KingSimState = {
+    kingId: number;
+    playerId: number;
+    x: number;
+    y: number;
+    t: number;
+    waypoints: Waypoint[];
+    garrisonedBuildingId?: number;
+    garrisonedBuildingTypeId?: number;
+    segments: KingSegment[];
+  };
+
+  const stateByKingId = new Map<number, KingSimState>();
+  for (const k of initialKings) {
+    const pid = resolveMappedPlayerId(k.player_id);
+    const preGarrisoned = initialGarrisonables.find(
+      (b) => b.playerId === pid && Math.hypot(b.x - k.x, b.y - k.y) < 0.6
+    );
+    stateByKingId.set(k.object_id, {
+      kingId: k.object_id,
+      playerId: pid,
+      x: preGarrisoned ? preGarrisoned.x : k.x,
+      y: preGarrisoned ? preGarrisoned.y : k.y,
+      t: 0,
+      waypoints: [],
+      garrisonedBuildingId: preGarrisoned?.objectId,
+      garrisonedBuildingTypeId: preGarrisoned?.buildingTypeId,
+      segments: [],
+    });
+  }
+
+  const pushSegment = (st: KingSimState, seg: KingSegment) => {
+    if (seg.endTime - seg.startTime <= 1e-6) return;
+    const prev = st.segments[st.segments.length - 1];
+    if (
+      prev &&
+      Math.abs(prev.endTime - seg.startTime) <= 1e-6 &&
+      prev.x0 === prev.x1 &&
+      prev.y0 === prev.y1 &&
+      seg.x0 === seg.x1 &&
+      seg.y0 === seg.y1 &&
+      prev.x1 === seg.x0 &&
+      prev.y1 === seg.y0 &&
+      prev.garrisonedBuildingId === seg.garrisonedBuildingId &&
+      prev.garrisonedBuildingTypeId === seg.garrisonedBuildingTypeId
+    ) {
+      prev.endTime = seg.endTime;
+      return;
+    }
+    st.segments.push(seg);
+  };
+
+  const advanceKingTo = (st: KingSimState, targetT: number) => {
+    let dt = targetT - st.t;
+    if (dt <= 0) return;
+
+    while (dt > 1e-6 && st.waypoints.length > 0) {
+      const wp = st.waypoints[0];
+      const dx = wp.x - st.x;
+      const dy = wp.y - st.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist <= 1e-4) {
+        st.x = wp.x;
+        st.y = wp.y;
+        if (wp.garrisonBuildingId !== undefined) {
+          st.garrisonedBuildingId = wp.garrisonBuildingId;
+          st.garrisonedBuildingTypeId = wp.garrisonBuildingTypeId;
+          st.waypoints = [];
+          break;
+        }
+        st.waypoints.shift();
+        continue;
+      }
+
+      const travelTime = dist / KING_SPEED_TILES_PER_SECOND;
+      if (travelTime <= dt) {
+        pushSegment(st, {
+          startTime: st.t,
+          endTime: st.t + travelTime,
+          x0: st.x,
+          y0: st.y,
+          x1: wp.x,
+          y1: wp.y,
+        });
+        st.x = wp.x;
+        st.y = wp.y;
+        st.t += travelTime;
+        dt -= travelTime;
+        if (wp.garrisonBuildingId !== undefined) {
+          st.garrisonedBuildingId = wp.garrisonBuildingId;
+          st.garrisonedBuildingTypeId = wp.garrisonBuildingTypeId;
+          st.waypoints = [];
+          break;
+        }
+        st.waypoints.shift();
+      } else {
+        const ratio = dt / travelTime;
+        const nx = st.x + dx * ratio;
+        const ny = st.y + dy * ratio;
+        pushSegment(st, {
+          startTime: st.t,
+          endTime: targetT,
+          x0: st.x,
+          y0: st.y,
+          x1: nx,
+          y1: ny,
+        });
+        st.x = nx;
+        st.y = ny;
+        st.t = targetT;
+        dt = 0;
+      }
+    }
+
+    if (st.t < targetT) {
+      pushSegment(st, {
+        startTime: st.t,
+        endTime: targetT,
+        x0: st.x,
+        y0: st.y,
+        x1: st.x,
+        y1: st.y,
+        garrisonedBuildingId: st.garrisonedBuildingId,
+        garrisonedBuildingTypeId: st.garrisonedBuildingTypeId,
+      });
+      st.t = targetT;
+    }
+  };
+
+  let maxActionTime = 0;
+  if (operations) {
+    const lastSelectedByPlayer = new Map<number, number[]>();
+    const activeGatherpointByBuilding = new Map<number, { x: number; y: number }>();
+
+    for (let i = 0; i < operations.length; i++) {
+      const action = (operations[i] as any)?.Action as Record<string, unknown> | undefined;
+      if (!action) continue;
+      const t = (pickNumber(action.world_time) ?? 0) / 1000;
+      if (t > maxActionTime) maxActionTime = t;
+
+      const actionData = action.action_data as Record<string, unknown> | undefined;
+      if (!actionData) continue;
+      const actionType = Object.keys(actionData)[0];
+      if (!actionType) continue;
+      const payload = actionData[actionType] as Record<string, any>;
+      const rawPid = pickNumber(payload?.player_id);
+      if (!rawPid) continue;
+      const pid = resolveMappedPlayerId(rawPid);
+
+      if (actionType === "Gatherpoint" && Array.isArray(payload.data) && payload.data.length >= 25) {
+        const parsed = parseActionData("Gatherpoint", payload.data);
+        if (parsed && "x" in parsed && typeof parsed.x === "number" && typeof parsed.y === "number" && parsed.x >= 0 && parsed.y >= 0 && Array.isArray(parsed.unitIds)) {
+          for (const bId of parsed.unitIds) {
+            activeGatherpointByBuilding.set(bId, { x: parsed.x, y: parsed.y });
+          }
+        }
+      }
+
+      // Ground-truth coordinate re-sync when any unit right-clicks/interacts with a King
+      if (
+        actionType === "Interact" &&
+        typeof payload.target_id === "number" &&
+        stateByKingId.has(payload.target_id) &&
+        typeof payload.x === "number" &&
+        typeof payload.y === "number" &&
+        payload.x >= 0 &&
+        payload.y >= 0
+      ) {
+        const targetKing = stateByKingId.get(payload.target_id)!;
+        advanceKingTo(targetKing, t);
+        if (targetKing.garrisonedBuildingId === undefined) {
+          targetKing.x = payload.x;
+          targetKing.y = payload.y;
+        }
+      }
+
+      // Handle Ungarrison / Release
+      if (
+        (actionType === "Release" || actionType === "Ungarrison") &&
+        Array.isArray(payload.data) &&
+        payload.data.length >= 25
+      ) {
+        const bytes = Uint8Array.from(payload.data);
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const sel = view.getUint32(0, true);
+        const rx = view.getFloat32(4, true);
+        const ry = view.getFloat32(8, true);
+        const targetUnitId = view.getInt32(12, true);
+        const bIds: number[] = [];
+        for (let k = 0; k < sel; k++) {
+          const off = bytes.byteLength - (sel - k) * 4;
+          if (off >= 21) bIds.push(view.getUint32(off, true));
+        }
+        for (const st of stateByKingId.values()) {
+          if (st.garrisonedBuildingId !== undefined && bIds.includes(st.garrisonedBuildingId)) {
+            if (targetUnitId === -1 || targetUnitId === st.kingId) {
+              advanceKingTo(st, t);
+              const prevBuildingId = st.garrisonedBuildingId;
+              st.garrisonedBuildingId = undefined;
+              st.garrisonedBuildingTypeId = undefined;
+              const dest =
+                rx >= 0 && ry >= 0
+                  ? { x: rx, y: ry }
+                  : activeGatherpointByBuilding.get(prevBuildingId);
+              if (dest) {
+                st.waypoints = [{ x: dest.x, y: dest.y }];
+              }
+            }
+          }
+        }
+      }
+
+      // Handle building deletion while a King is garrisoned inside
+      if (actionType === "Delete") {
+        let deletedId = pickNumber(payload.object_id) ?? pickNumber(payload.unit_id);
+        if (deletedId === undefined && Array.isArray(payload.data) && payload.data.length >= 4) {
+          const bytes = Uint8Array.from(payload.data);
+          const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+          deletedId = view.getUint32(0, true);
+        }
+        if (deletedId !== undefined) {
+          for (const st of stateByKingId.values()) {
+            if (st.garrisonedBuildingId === deletedId) {
+              advanceKingTo(st, t);
+              st.garrisonedBuildingId = undefined;
+              st.garrisonedBuildingTypeId = undefined;
+            }
+          }
+        }
+      }
+
+      const parsedData = Array.isArray(payload.data) ? parseActionData(actionType, payload.data) : undefined;
+      let unitIds: number[] | undefined;
+      if (parsedData && "unitIds" in parsedData && Array.isArray(parsedData.unitIds) && parsedData.unitIds.length > 0) {
+        unitIds = parsedData.unitIds;
+      } else if (Array.isArray(payload.unit_ids) && payload.unit_ids.length > 0) {
+        unitIds = payload.unit_ids;
+      } else if (Array.isArray(payload.object_ids) && payload.object_ids.length > 0) {
+        unitIds = payload.object_ids;
+      } else if (payload.selected === -1) {
+        unitIds = lastSelectedByPlayer.get(pid);
+      }
+
+      if (unitIds && unitIds.length > 0 && (actionType === "Move" || actionType === "Interact")) {
+        lastSelectedByPlayer.set(pid, unitIds);
+      }
+
+      if (!unitIds || unitIds.length === 0) continue;
+
+      const isShift =
+        payload.unknown2 === 256 ||
+        payload.multiple === 1 ||
+        payload.multiple === 256;
+
+      // Also move King if garrisoned inside a moving Transport Ship
+      for (const st of stateByKingId.values()) {
+        const isKingSelected = unitIds.includes(st.kingId);
+        const isCarrierSelected =
+          !isKingSelected &&
+          st.garrisonedBuildingId !== undefined &&
+          unitIds.includes(st.garrisonedBuildingId);
+
+        if (!isKingSelected && !isCarrierSelected) continue;
+
+        advanceKingTo(st, t);
+
+        if (
+          actionType === "Move" ||
+          actionType === "Interact" ||
+          actionType === "Patrol" ||
+          actionType === "DeAttackMove" ||
+          actionType === "AiMove" ||
+          actionType === "AiInteract"
+        ) {
+          let tx = pickNumber(payload.x);
+          let ty = pickNumber(payload.y);
+          if ((tx === undefined || ty === undefined) && parsedData && "x" in parsedData && "y" in parsedData) {
+            tx = pickNumber(parsedData.x);
+            ty = pickNumber(parsedData.y);
+          }
+          if (tx !== undefined && ty !== undefined && tx >= 0 && ty >= 0) {
+            if (isKingSelected) {
+              st.garrisonedBuildingId = undefined;
+              st.garrisonedBuildingTypeId = undefined;
+            }
+            if (isShift) {
+              st.waypoints.push({ x: tx, y: ty });
+            } else {
+              st.waypoints = [{ x: tx, y: ty }];
+            }
+          }
+        } else if (
+          isKingSelected &&
+          actionType === "Order" &&
+          payload.order_type === "UnknownOrder5" &&
+          typeof payload.building_id === "number" &&
+          payload.building_id > 0
+        ) {
+          const bInfo = resolveBuildingInfo(payload.building_id, st.playerId, t, { x: st.x, y: st.y });
+          if (bInfo) {
+            const wp: Waypoint = {
+              x: bInfo.x,
+              y: bInfo.y,
+              garrisonBuildingId: payload.building_id,
+              garrisonBuildingTypeId: bInfo.buildingTypeId,
+            };
+            if (isShift) {
+              st.waypoints.push(wp);
+            } else {
+              st.garrisonedBuildingId = undefined;
+              st.garrisonedBuildingTypeId = undefined;
+              st.waypoints = [wp];
+            }
+          } else {
+            // Unknown mobile container (e.g. Transport Ship without prior static hint): mark garrisoned at current location
+            st.garrisonedBuildingId = payload.building_id;
+            st.garrisonedBuildingTypeId = undefined;
+            st.waypoints = [];
+          }
+        } else if (actionType === "Stop" || actionType === "Follow") {
+          if (!isShift) {
+            st.waypoints = [];
+          }
+        }
+      }
+    }
+  }
+
+  const finalHorizon = Math.max(maxActionTime + 60, 1);
+  const tracks: KingTrack[] = [];
+  for (const st of stateByKingId.values()) {
+    const elimTime = eliminatedTimeByPlayerId.get(st.playerId);
+    advanceKingTo(st, elimTime !== undefined ? Math.min(elimTime, finalHorizon) : finalHorizon);
+    if (st.segments.length === 0) {
+      st.segments.push({
+        startTime: 0,
+        endTime: elimTime ?? finalHorizon,
+        x0: st.x,
+        y0: st.y,
+        x1: st.x,
+        y1: st.y,
+        garrisonedBuildingId: st.garrisonedBuildingId,
+        garrisonedBuildingTypeId: st.garrisonedBuildingTypeId,
+      });
+    }
+    tracks.push({
+      kingId: st.kingId,
+      playerId: st.playerId,
+      segments: st.segments,
+      eliminatedAt: elimTime,
+    });
+  }
+
+  return tracks;
 };
 
 export const buildTimeline = (
   replay: unknown,
   summary?: any
 ): TimelineResult => {
-  if (!replay) return { events: [], mapResources: {}, mapCliffs: {}, chatEvents: [] };
+  if (!replay) return { events: [], mapResources: {}, mapCliffs: {}, chatEvents: [], kingTracks: [] };
   const replayRecord = normalizeReplay(replay) as Record<string, unknown>;
   const operations = Array.isArray(replayRecord.operations)
     ? (replayRecord.operations as Record<string, unknown>[])
@@ -1385,11 +2040,14 @@ export const buildTimeline = (
     }
   }
 
+  const kingTracks = extractKingTracks(initialInstances, operations, players, playerMapping);
+
   return {
     events: events.sort((a, b) => a.time - b.time),
     mapResources,
     mapCliffs,
     chatEvents,
+    kingTracks,
     players,
   };
 };

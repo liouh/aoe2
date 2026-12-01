@@ -16,6 +16,7 @@ import {
   normalizeReplay,
   summarizePlayers,
   type ChatEvent,
+  type KingTrack,
   type MapResourceType,
   type MatchInfo,
   type TimelineEvent,
@@ -86,6 +87,7 @@ interface LoadedReplayData {
   matchInfo: MatchInfo | null;
   events: TimelineEvent[];
   chatEvents: ChatEvent[];
+  kingTracks: KingTrack[];
   mapResources: Record<string, MapResourceType>;
   mapCliffs: Record<string, boolean>;
   duration: number;
@@ -134,6 +136,7 @@ export default function Home() {
   const matchInfo = replayData?.matchInfo ?? null;
   const events = useMemo(() => replayData?.events ?? [], [replayData?.events]);
   const chatEvents = useMemo(() => replayData?.chatEvents ?? [], [replayData?.chatEvents]);
+  const kingTracks = useMemo(() => replayData?.kingTracks ?? [], [replayData?.kingTracks]);
   const mapResources = useMemo(() => replayData?.mapResources ?? {}, [replayData?.mapResources]);
   const mapCliffs = useMemo(() => replayData?.mapCliffs ?? {}, [replayData?.mapCliffs]);
   const duration = replayData?.duration ?? 0;
@@ -264,6 +267,7 @@ export default function Home() {
         matchInfo: extractedInfo,
         events: timeline.events,
         chatEvents: timeline.chatEvents,
+        kingTracks: timeline.kingTracks,
         mapResources: timeline.mapResources,
         mapCliffs: timeline.mapCliffs,
         duration: gameDuration,
@@ -448,6 +452,7 @@ export default function Home() {
             replay={replay}
             matchInfo={matchInfo}
             events={events}
+            kingTracks={kingTracks}
             mapResources={mapResources}
             mapCliffs={mapCliffs}
             duration={duration}
