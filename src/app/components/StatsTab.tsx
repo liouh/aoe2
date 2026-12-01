@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { TiltCard } from "./TiltCard";
 import { PlayerHeader } from "./PlayerHeader";
+import { PlayerGrid } from "./PlayerGrid";
 import { getCivName } from "@/lib/civMappings";
 import { getBuildingName, getUnitName, isEconomic } from "@/lib/entityMappings";
 import { getTechName } from "@/lib/techMappings";
@@ -192,8 +193,9 @@ export function StatsTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="headline text-2xl font-semibold">Units</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {players.map((player, index) => {
+        <PlayerGrid
+          players={players}
+          renderCard={(player, index) => {
             const stats = unitStats.get(player.id) || { military: [], economic: [], starting: [] };
             const milCount = stats.military.reduce((acc, u) => acc + u.count, 0);
             const ecoCount = stats.economic.reduce((acc, u) => acc + u.count, 0);
@@ -272,8 +274,8 @@ export function StatsTab({
                 </div>
               </TiltCard>
             );
-          })}
-        </div>
+          }}
+        />
         <p className="text-xs text-[color:var(--muted)]">Counts include cancelled units</p>
       </section>
 
@@ -281,8 +283,9 @@ export function StatsTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="headline text-2xl font-semibold">Market usage</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {players.map((player, index) => {
+        <PlayerGrid
+          players={players}
+          renderCard={(player, index) => {
             const usage = timelineStats.find((s) => s.playerId === player.id)?.marketUsage || {
               bought: { food: 0, wood: 0, stone: 0 },
               sold: { food: 0, wood: 0, stone: 0 }
@@ -321,16 +324,17 @@ export function StatsTab({
                 </div>
               </TiltCard>
             );
-          })}
-        </div>
+          }}
+        />
       </section>
 
       <section className="tab-section flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="headline text-2xl font-semibold">Buildings</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {players.map((player, index) => {
+        <PlayerGrid
+          players={players}
+          renderCard={(player, index) => {
             const stats = buildingStats.get(player.id) || { built: [], starting: [] };
             const buildingCount = stats.built.reduce((total, building) => total + building.count, 0);
             const startingBuildingCount = stats.starting.reduce((total, building) => total + building.count, 0);
@@ -383,8 +387,8 @@ export function StatsTab({
                 </div>
               </TiltCard>
             );
-          })}
-        </div>
+          }}
+        />
         <p className="text-xs text-[color:var(--muted)]">Counts include cancelled buildings</p>
       </section>
 
@@ -392,8 +396,9 @@ export function StatsTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="headline text-2xl font-semibold">Research</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {players.map((player, index) => {
+        <PlayerGrid
+          players={players}
+          renderCard={(player, index) => {
             const researches = researchStats.get(player.id) || [];
 
             return (
@@ -430,16 +435,17 @@ export function StatsTab({
                 </div>
               </TiltCard>
             );
-          })}
-        </div>
+          }}
+        />
       </section>
 
       <section className="tab-section flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="headline text-2xl font-semibold">Actions</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {players.map((player, index) => {
+        <PlayerGrid
+          players={players}
+          renderCard={(player, index) => {
             const actions = actionStats.get(player.id) || [];
             const totalActions = actions.reduce((acc, a) => acc + a.count, 0);
 
@@ -476,8 +482,8 @@ export function StatsTab({
                 </div>
               </TiltCard>
             );
-          })}
-        </div>
+          }}
+        />
       </section>
     </div>
   );

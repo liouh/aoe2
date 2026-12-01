@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { TiltCard } from "./TiltCard";
 import { Toggle } from "./Toggle";
 import { PlayerHeader } from "./PlayerHeader";
+import { PlayerGrid } from "./PlayerGrid";
 import { APMChart, TimeSeriesChart } from "./TimeSeriesChart";
 import { getCivName } from "@/lib/civMappings";
 import {
@@ -257,14 +258,14 @@ export function GameTab({
     );
   }, [players]);
 
-  const showTeamLabels = useMemo(() => {
+  const isGroupedTeamGame = useMemo(() => {
     const counts = new Map<number, number>();
     players.forEach((p) => {
       if (p.teamId !== undefined && p.teamId > 0) {
         counts.set(p.teamId, (counts.get(p.teamId) || 0) + 1);
       }
     });
-    return Array.from(counts.values()).some((count) => count > 1);
+    return counts.size > 1 && Array.from(counts.values()).some((count) => count > 1);
   }, [players]);
 
   return (
@@ -281,8 +282,10 @@ export function GameTab({
             </span>
           )}
         </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {players.map((player, index) => {
+        <PlayerGrid
+          players={players}
+          showWinnerCrown
+          renderCard={(player, index) => {
             const stats = statsByPlayerId.get(player.id);
             const showRatingInfo = (hasRmRatingInfo || hasTeamRatingInfo) && !player.ai;
             return (
@@ -295,9 +298,8 @@ export function GameTab({
                   color={getPlayerColor(player.id)}
                   outlineColor={getPlayerOutline(player.id)}
                   ai={player.ai}
-                  won={player.won && !allPlayersWon}
+                  won={!isGroupedTeamGame && player.won && !allPlayersWon}
                   civ={getCivName(player.civId)}
-                  team={showTeamLabels ? player.teamId : undefined}
                 />
                 <div className="space-y-4 text-sm flex-1 flex flex-col">
                   {showRatingInfo && (
@@ -435,8 +437,8 @@ export function GameTab({
                 </div>
               </TiltCard>
             );
-          })}
-        </div>
+          }}
+        />
       </section>
 
       <section className="tab-section flex flex-col gap-4">
