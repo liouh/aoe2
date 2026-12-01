@@ -865,16 +865,52 @@ export const extractChatEvents = (
     const tagMatch = rawMessage.match(/<player_id,\s*(\d+)[^>]*>/i);
     const tagPlayerId = tagMatch ? pickNumber(parseInt(tagMatch[1], 10)) : undefined;
     const tagPlayer = tagPlayerId !== undefined ? (playerBySlotId.get(tagPlayerId) ?? playerById.get(tagPlayerId)) : undefined;
-    const resolvedPlayerId = (playerId !== undefined && playerId !== 0)
-      ? playerId
-      : tagPlayer?.id ?? tagPlayerId;
-    const resolvedPlayer = resolvedPlayerId !== undefined ? playerById.get(resolvedPlayerId) : player;
 
     const hasPlayerIdTag = tagMatch !== null;
     const isCandidateSystem = hasPlayerIdTag || playerId === 0 || playerId === undefined;
-    const detectedAge = isCandidateSystem ? detectAgeAdvance(rawMessage, undefined, resolvedPlayer?.name) : null;
+    const detectedAge = isCandidateSystem ? detectAgeAdvance(rawMessage, undefined, (tagPlayer ?? player)?.name) : null;
     const isAgeAdvance = detectedAge !== null;
     const isSystem = hasPlayerIdTag || isAgeAdvance || playerId === 0 || playerId === undefined;
+
+    // Extract speaker name from messageAGP when available (e.g. "@#30  <platform_icon_world>  wR.Sebastian: chandalar").
+    // In custom lobbies, players/hosts may switch slots or move to spectator before launch, so payload.player at t=0
+    // holds the lobby slot rather than the final in-game player ID.
+    let agpSenderName: string | undefined;
+    if (
+      !isSystem &&
+      typeof payload.messageAGP === "string" &&
+      payload.messageAGP !== "" &&
+      payload.messageAGP.endsWith(`: ${rawMessage}`)
+    ) {
+      const prefix = payload.messageAGP.slice(0, payload.messageAGP.length - rawMessage.length - 2);
+      const stripped = prefix
+        .replace(/^@#\d+(?:<[^>]+>)?\d*\s*/i, "")
+        .replace(/<[^>]+>/g, "")
+        .trim();
+      if (stripped.length > 0) {
+        agpSenderName = stripped;
+      }
+    }
+
+    let resolvedPlayerId = (playerId !== undefined && playerId !== 0)
+      ? playerId
+      : tagPlayer?.id ?? tagPlayerId;
+    let resolvedPlayer = resolvedPlayerId !== undefined ? playerById.get(resolvedPlayerId) : player;
+    let resolvedPlayerName = resolvedPlayer?.name;
+
+    if (currentTime === 0 && agpSenderName) {
+      const matchedByName = players.find((p) => p.name === agpSenderName);
+      if (matchedByName) {
+        resolvedPlayer = matchedByName;
+        resolvedPlayerId = matchedByName.id;
+        resolvedPlayerName = matchedByName.name;
+      } else {
+        // Lobby speaker is not one of the active players in the match (e.g. tournament host/spectator)
+        resolvedPlayer = undefined;
+        resolvedPlayerId = undefined;
+        resolvedPlayerName = agpSenderName;
+      }
+    }
 
     const isAi = !!resolvedPlayer?.ai;
 
@@ -889,13 +925,25 @@ export const extractChatEvents = (
       return;
     }
 
-    // In DE replays, empty messageAGP indicates internal engine triggers or pre-game lobby packets
-    if (payload.messageAGP === "" && isSystem) {
+    // In DE replays, empty messageAGP on system or human packets indicates internal engine triggers or stale
+    // ring-buffer leftovers (only AI in-game team taunts legitimately emit empty messageAGP), and non-empty
+    // messageAGP that does not contain rawMessage indicates a stale buffer carried over from a prior lobby/match.
+    if (typeof payload.messageAGP === "string") {
+      if (payload.messageAGP === "" && (!isAi || currentTime === 0)) {
+        return;
+      }
+      if (payload.messageAGP !== "" && !payload.messageAGP.includes(rawMessage)) {
+        return;
+      }
+    }
+
+    // For lobby chats (t = 0), only include verifiable non-system messages with a non-empty messageAGP.
+    if (currentTime === 0 && (isSystem || typeof payload.messageAGP !== "string")) {
       return;
     }
 
-    // When DEBUG is false, hide lobby chats
-    if (!DEBUG && currentTime === 0) {
+    // Non-system in-game chat from a player slot that does not exist in the match is stale lobby/buffer noise
+    if (!isSystem && !resolvedPlayer && !(currentTime === 0 && resolvedPlayerName)) {
       return;
     }
 
@@ -966,7 +1014,7 @@ export const extractChatEvents = (
       id: `chat-${index}`,
       time: Math.round(currentTime * 10) / 10,
       playerId: resolvedPlayerId,
-      playerName: resolvedPlayer?.name,
+      playerName: resolvedPlayerName,
       teamId: resolvedPlayer?.teamId,
       isAi,
       message: formattedMessage,

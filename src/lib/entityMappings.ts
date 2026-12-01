@@ -2828,7 +2828,7 @@ export const isBuildingId = (id?: number): boolean => {
   if (id === undefined) return false;
   const entity = ENTITIES[id];
   if (!entity) return false;
-  if (entity.name.toLowerCase().includes("reveal")) return false;
+  if (entity.type === 3) return false;
   if (isFarmId(id)) return true;
   return entity.class === 3 || entity.class === 4 || entity.class === 5;
 };

@@ -17,7 +17,6 @@ import {
   canBeRanked,
 } from "@/lib/gameMappings";
 import { type MatchInfo, type ChatEvent, detectAgeAdvance } from "@/lib/replayProcessor";
-import { DEBUG } from "@/lib/debug";
 
 const AGE_ROMAN: Record<string, string> = {
   Dark: "I",
@@ -59,7 +58,6 @@ export function GameTab({
   const [chatShowSystem, setChatShowSystem] = useState(true);
   const [chatShowChat, setChatShowChat] = useState(true);
   const [chatShowAiTeamChat, setChatShowAiTeamChat] = useState(false);
-  const [chatShowLobby, setChatShowLobby] = useState(false);
   const [showAiApm, setShowAiApm] = useState(true);
 
   const statsByPlayerId = useMemo(() => {
@@ -173,25 +171,20 @@ export function GameTab({
       }))
       .filter((player) => Object.keys(player.timings).length > 0);
   }, [civChartPlayers, statsByPlayerId, getPlayerOutline]);
-  const hasLobbyChat = useMemo(() => (chatEvents ?? []).some((item) => item.time === 0), [chatEvents]);
-
   const hasAiTeamChat = useMemo(() => {
     return (chatEvents ?? []).some((item) => {
-      if (!DEBUG && item.time === 0) return false;
+      if (item.time === 0) return false;
       return !item.isSystem && item.isAi && item.scope !== "all";
     });
   }, [chatEvents]);
 
   const filteredChat = useMemo(() => {
     return (chatEvents ?? []).filter((item) => {
-      if (item.time === 0) {
-        if (!DEBUG || !chatShowLobby) return false;
-      }
       if (item.isSystem) return chatShowSystem;
       if (item.isAi && item.scope !== "all") return chatShowAiTeamChat;
       return chatShowChat;
     });
-  }, [chatEvents, chatShowSystem, chatShowChat, chatShowAiTeamChat, chatShowLobby]);
+  }, [chatEvents, chatShowSystem, chatShowChat, chatShowAiTeamChat]);
 
   const fastestAges = useMemo(() => {
     const ageMap: Record<string, number> = {};
@@ -536,13 +529,6 @@ export function GameTab({
                 label="AI team chat"
                 checked={chatShowAiTeamChat}
                 onChange={setChatShowAiTeamChat}
-              />
-            )}
-            {DEBUG && hasLobbyChat && (
-              <Toggle
-                label="Lobby"
-                checked={chatShowLobby}
-                onChange={setChatShowLobby}
               />
             )}
           </div>
