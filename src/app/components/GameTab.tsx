@@ -154,14 +154,14 @@ export function GameTab({
   }, [duration, apmChartData, resourcesChartData, objectsChartData]);
 
   const chartAgeTimings = useMemo(() => {
-    return allChartPlayers
+    return apmChartPlayers
       .map((player) => ({
         playerId: player.id,
         timings: statsByPlayerId.get(player.id)?.ageTimings ?? {},
         textColor: getPlayerOutline(player.id),
       }))
       .filter((player) => Object.keys(player.timings).length > 0);
-  }, [allChartPlayers, statsByPlayerId, getPlayerOutline]);
+  }, [apmChartPlayers, statsByPlayerId, getPlayerOutline]);
 
   const civAgeTimings = useMemo(() => {
     return civChartPlayers

@@ -49,6 +49,8 @@ export function TimeSeriesChart({
   maxMinute: maxMinuteProp,
 }: TimeSeriesChartProps) {
   const [hoveredPlayerId, setHoveredPlayerId] = React.useState<number | null>(null);
+  const [hoverMinute, setHoverMinute] = React.useState<number | null>(null);
+  const svgRef = React.useRef<SVGSVGElement | null>(null);
 
   const isHoveredPlayerPlotted =
     hoveredPlayerId !== null &&
@@ -160,15 +162,25 @@ export function TimeSeriesChart({
   // cp1x=cp2x=midX, so x(t) normalises to the monotone cubic: f(t) = t³ - 1.5t² + 1.5t.
   // We binary-search t so that f(t) = u (the linear fraction within the segment),
   // then evaluate the true y on the curve — keeping the dot exactly on the line.
-  const getLineYAtMinute = (playerId: number, targetMinute: number): number => {
+  const getLineAtMinute = (
+    playerId: number,
+    targetMinute: number
+  ): { y: number; value: number; inRange: boolean } => {
     const history = historyByPlayer.get(playerId);
-    if (!history || history.length === 0) return getY(0);
+    if (!history || history.length === 0) return { y: getY(0), value: 0, inRange: false };
+
+    const firstMin = history[0].minute;
+    const lastMin = history[history.length - 1].minute;
+    const inRange = history.length >= 2 && targetMinute >= firstMin - 1e-6 && targetMinute <= lastMin + 1e-6;
 
     for (let i = 0; i < history.length - 1; i++) {
       const prev = history[i],
         curr = history[i + 1];
       if (targetMinute >= prev.minute && targetMinute <= curr.minute) {
-        if (curr.minute === prev.minute) return getY(getPointVal(curr));
+        if (curr.minute === prev.minute) {
+          const v = getPointVal(curr);
+          return { y: getY(v), value: v, inRange };
+        }
         const u = (targetMinute - prev.minute) / (curr.minute - prev.minute);
         let lo = 0,
           hi = 1;
@@ -178,14 +190,25 @@ export function TimeSeriesChart({
           else hi = t;
         }
         const t = (lo + hi) / 2;
-        const sy = getY(getPointVal(prev)),
-          ey = getY(getPointVal(curr));
-        return sy * (1 - t) * (1 - t) * (1 + 2 * t) + ey * t * t * (3 - 2 * t);
+        const v0 = getPointVal(prev),
+          v1 = getPointVal(curr);
+        const sy = getY(v0),
+          ey = getY(v1);
+        const y = sy * (1 - t) * (1 - t) * (1 + 2 * t) + ey * t * t * (3 - 2 * t);
+        const value = v0 * (1 - t) * (1 - t) * (1 + 2 * t) + v1 * t * t * (3 - 2 * t);
+        return { y, value, inRange };
       }
     }
-    if (targetMinute <= history[0].minute) return getY(getPointVal(history[0]));
-    return getY(getPointVal(history[history.length - 1]));
+    if (targetMinute <= firstMin) {
+      const v = getPointVal(history[0]);
+      return { y: getY(v), value: v, inRange };
+    }
+    const v = getPointVal(history[history.length - 1]);
+    return { y: getY(v), value: v, inRange };
   };
+
+  const getLineYAtMinute = (playerId: number, targetMinute: number): number =>
+    getLineAtMinute(playerId, targetMinute).y;
 
   const renderedAgeIndicators = (() => {
     if (!ageTimings) return [];
@@ -284,6 +307,53 @@ export function TimeSeriesChart({
 
   const renderYTick = formatYTick ?? defaultFormatTick;
 
+  const plotWidth = width - padding.left - padding.right;
+
+  const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const svgX = ((e.clientX - rect.left) / rect.width) * width;
+    const svgY = ((e.clientY - rect.top) / rect.height) * height;
+
+    if (svgX < padding.left - 8 || svgX > width - padding.right + 8 || svgY < 0 || svgY > height) {
+      setHoverMinute(null);
+      return;
+    }
+
+    const clampedX = Math.min(Math.max(svgX, padding.left), width - padding.right);
+    const minute = ((clampedX - padding.left) / plotWidth) * maxMinute;
+    setHoverMinute(minute);
+  };
+
+  const playerById = new Map(players.map((p) => [p.id, p]));
+  const hoverSnapshot =
+    hoverMinute !== null
+      ? (() => {
+          const x = getX(hoverMinute);
+          const rows = data
+            .map((d) => {
+              const pt = getLineAtMinute(d.playerId, hoverMinute);
+              if (!pt.inRange) return null;
+              const player = playerById.get(d.playerId);
+              return {
+                playerId: d.playerId,
+                name: (player?.name as string | undefined) || `Player ${d.playerId}`,
+                color: getPlayerColor(d.playerId),
+                y: pt.y,
+                value: Math.round(pt.value),
+              };
+            })
+            .filter((r): r is NonNullable<typeof r> => r !== null)
+            .sort((a, b) => b.value - a.value);
+
+          if (rows.length === 0) return null;
+          return { x, minute: hoverMinute, rows };
+        })()
+      : null;
+
   return (
     <div className="w-full bg-[color:var(--panel)] p-2 border border-white/5">
       <div
@@ -320,7 +390,15 @@ export function TimeSeriesChart({
           );
         })}
       </div>
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto overflow-visible select-none">
+      <div className="relative">
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${width} ${height}`}
+          className="w-full h-auto overflow-visible select-none touch-pan-y"
+          onPointerMove={handleSvgPointerMove}
+          onPointerLeave={() => setHoverMinute(null)}
+          onPointerCancel={() => setHoverMinute(null)}
+        >
         {/* Y Axis Grid & Labels */}
         {yTicks.map((val) => {
           const y = getY(val);
@@ -458,7 +536,77 @@ export function TimeSeriesChart({
 
         {/* Age-up Indicators */}
         {renderedAgeIndicators}
+
+        {/* Hover Crosshair & Series Dots */}
+        {hoverSnapshot && (
+          <g className="pointer-events-none">
+            <line
+              x1={hoverSnapshot.x}
+              y1={padding.top}
+              x2={hoverSnapshot.x}
+              y2={height - padding.bottom}
+              stroke="var(--muted)"
+              strokeWidth="1"
+              strokeDasharray="3 3"
+              opacity={0.7}
+            />
+            {hoverSnapshot.rows.map((row) => {
+              const isDimmed = isHoveredPlayerPlotted && row.playerId !== hoveredPlayerId;
+              return (
+                <circle
+                  key={row.playerId}
+                  cx={hoverSnapshot.x}
+                  cy={row.y}
+                  r={isHoveredPlayerPlotted && row.playerId === hoveredPlayerId ? 4.5 : 3.5}
+                  fill={row.color}
+                  stroke="var(--panel)"
+                  strokeWidth={1.5}
+                  style={{ opacity: isDimmed ? 0.25 : 1 }}
+                />
+              );
+            })}
+          </g>
+        )}
       </svg>
+
+      {hoverSnapshot && (
+        <div
+          className="pointer-events-none absolute top-2 z-30 rounded-lg border border-[color:var(--border-subtle)] bg-[color:var(--panel-strong)]/95 px-2.5 py-2 text-xs shadow-xl backdrop-blur-sm min-w-[140px]"
+          style={
+            hoverSnapshot.x > width * 0.62
+              ? { right: `${((width - hoverSnapshot.x) / width) * 100 + 1.5}%` }
+              : { left: `${(hoverSnapshot.x / width) * 100 + 1.5}%` }
+          }
+        >
+          <div className="mb-1.5 border-b border-[color:var(--border-subtle)] pb-1 text-[11px] font-bold tabular-nums text-[color:var(--foreground)]">
+            {formatClock(hoverSnapshot.minute * 60)}
+          </div>
+          <div className="flex flex-col gap-1">
+            {hoverSnapshot.rows.map((row) => {
+              const isDimmed = isHoveredPlayerPlotted && row.playerId !== hoveredPlayerId;
+              return (
+                <div
+                  key={row.playerId}
+                  className="flex items-center gap-2"
+                  style={{ opacity: isDimmed ? 0.35 : 1 }}
+                >
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0"
+                    style={{ background: row.color }}
+                  />
+                  <span className="truncate max-w-[130px] text-[color:var(--foreground)]">
+                    {row.name}
+                  </span>
+                  <span className="ml-auto pl-2 font-semibold tabular-nums text-[color:var(--foreground)]">
+                    {new Intl.NumberFormat().format(row.value)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      </div>
     </div>
   );
 }
