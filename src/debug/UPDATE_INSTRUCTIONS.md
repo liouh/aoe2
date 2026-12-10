@@ -122,7 +122,7 @@ Keep these references handy when investigating new DLCs, expansions, or patch ID
    - Dirt / mud / roads: `#f3aa5c`
    - Water / deep ocean: `#305db6` / `#004aa1`
    - Shallows / swamp: `#5492b0`
-   - Snow: `#f0f4f8` / `#e2ebf2` / `#ffffff`
+   - Snow: `#00a900` (canonical `.dat` grass palette index)
    - Ice: `#98c0f0`
    - Farms / pastures: `#8a8b57` / `#00a900`
 

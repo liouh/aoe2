@@ -37,7 +37,7 @@ export const TERRAIN_MINIMAP_COLORS: Record<number, string> = {
   29: "#8a8b57", // Farm 0
   30: "#8a8b57", // Farm 33
   31: "#8a8b57", // Farm 67
-  32: "#f0f4f8", // Snow
+  32: "#00a900", // Snow
   33: "#f3aa5c", // Obsolete Snow Dirt
   34: "#00a900", // Obsolete Snow Grass
   35: "#98c0f0", // Ice
@@ -77,9 +77,9 @@ export const TERRAIN_MINIMAP_COLORS: Record<number, string> = {
   69: "#1c1c1c", // Corruption
   70: "#f8c98a", // Gravel Default
   71: "#00a900", // Underbrush (Leaves)
-  72: "#b8cfb8", // Underbrush (Snow)
-  73: "#e2ebf2", // Snow, Light
-  74: "#ffffff", // Snow, Strong
+  72: "#00a900", // Underbrush (Snow)
+  73: "#00a900", // Snow, Light
+  74: "#00a900", // Snow, Strong
   75: "#f3aa5c", // Road (Fungus)
   76: "#f3aa5c", // Dirt Mud
   77: "#00a900", // Underbrush (Jungle)
@@ -129,9 +129,9 @@ export const TERRAIN_MINIMAP_COLORS: Record<number, string> = {
   121: "#00a900", // Pasture 67
   122: "#00a900", // Grass (Flowers 1)
   123: "#00a900", // Grass (Flowers 2)
-  124: "#f0f4f8", // Snow, Soft
-  125: "#e2ebf2", // Snow, Soft Light
-  126: "#ffffff", // Snow, Soft Strong
+  124: "#00a900", // Snow, Soft
+  125: "#00a900", // Snow, Soft Light
+  126: "#00a900", // Snow, Soft Strong
   127: "#98c0f0", // Ice, Soft
   128: "#257439", // Forest (Dry South American)
   129: "#1c1c1c", // Black (Walkable)
