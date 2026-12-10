@@ -1,3 +1,5 @@
+import { reportUnknownId } from "./analytics";
+
 export type Entity = {
   name: string;
   type: number;
@@ -2798,14 +2800,32 @@ export const isStaticObstacle = (id?: number): boolean => {
   return Boolean(obs && obs.type > 0 && obs.type !== 5);
 };
 
-export const getEntityName = (id?: number): string | undefined =>
-  id !== undefined ? ENTITIES[id]?.name : undefined;
+export const getEntityName = (id?: number): string | undefined => {
+  if (id === undefined) return undefined;
+  const name = ENTITIES[id]?.name;
+  if (!name) reportUnknownId("entity", id);
+  return name;
+};
 
-export const getUnitName = (id?: number): string =>
-  (id !== undefined ? ENTITIES[id]?.name : undefined) ?? "Unknown Unit";
+export const getUnitName = (id?: number): string => {
+  if (id === undefined) return "Unknown Unit";
+  const name = ENTITIES[id]?.name;
+  if (!name) {
+    reportUnknownId("unit", id);
+    return "Unknown Unit";
+  }
+  return name;
+};
 
-export const getBuildingName = (id?: number): string =>
-  (id !== undefined ? ENTITIES[id]?.name : undefined) ?? "Unknown Building";
+export const getBuildingName = (id?: number): string => {
+  if (id === undefined) return "Unknown Building";
+  const name = ENTITIES[id]?.name;
+  if (!name) {
+    reportUnknownId("building", id);
+    return "Unknown Building";
+  }
+  return name;
+};
 
 export type BuildingFootprint = {
   w: number;

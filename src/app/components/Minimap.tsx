@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type KingTrack, type MapResourceType, type MatchInfo, type TimelineEvent } from "@/lib/replayProcessor";
 import { Select, type SelectOption } from "./Select";
-import { TERRAIN_MINIMAP_COLORS } from "@/lib/terrainMappings";
+import { getTerrainColor } from "@/lib/terrainMappings";
 import {
   getBuildingFootprint,
   isFarmId,
@@ -1034,7 +1034,7 @@ export function Minimap({
             for (let x = 0; x < sizeX; x += 1) {
               const tile = tiles[y * sizeX + x] as { terrain_type?: number; elevation?: number };
               const terrainType = tile?.terrain_type ?? 14;
-              let terrainColor = TERRAIN_MINIMAP_COLORS[terrainType] ?? "#cbb892";
+              let terrainColor = getTerrainColor(terrainType);
 
               if (tile?.elevation !== undefined) {
                 terrainColor = shadeColor(terrainColor, getElevationShadePercent(tile.elevation));
@@ -1072,7 +1072,7 @@ export function Minimap({
                   const higherTile = e >= eEast ? tile : neighbor;
                   const higherElev = higherTile?.elevation ?? 0;
                   const terType = higherTile?.terrain_type ?? 14;
-                  const baseColor = TERRAIN_MINIMAP_COLORS[terType] ?? "#cbb892";
+                  const baseColor = getTerrainColor(terType);
                   const higherColor = shadeColor(baseColor, getElevationShadePercent(higherElev));
                   const isHighlight = e > eEast;
                   const lineColor = isHighlight
@@ -1095,7 +1095,7 @@ export function Minimap({
                   const higherTile = e >= eSouth ? tile : neighbor;
                   const higherElev = higherTile?.elevation ?? 0;
                   const terType = higherTile?.terrain_type ?? 14;
-                  const baseColor = TERRAIN_MINIMAP_COLORS[terType] ?? "#cbb892";
+                  const baseColor = getTerrainColor(terType);
                   const higherColor = shadeColor(baseColor, getElevationShadePercent(higherElev));
                   const isHighlight = e < eSouth;
                   const lineColor = isHighlight

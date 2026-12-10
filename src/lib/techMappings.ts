@@ -1,5 +1,7 @@
 // This file contains technology (research) mappings.
 
+import { reportUnknownId } from "./analytics";
+
 const TECH_NAMES: Record<number, string> = {
   2: "Elite Tarkan",
   3: "Yeomen",
@@ -581,20 +583,22 @@ const TECH_NAMES: Record<number, string> = {
   1401: "Elite Temple Guard",
   1402: "Champi Runner",
   1404: "Circumnavigation",
-  1405: "Danes",
-  1406: "Saxons",
-  1407: "Varangians",
-  1408: "Heavy Mounted Crossbowman",
-  1409: "Elite Varangian Guard",
-  1410: "Elite Hearth Troop",
-  1411: "Elite Jarl",
-  1412: "Elite Jomsviking",
-  1413: "Hamask",
-  1414: "Northmen's Fury",
-  1415: "Clerical Recruitment",
-  1416: "Shield Wall",
-  1417: "Vendel Legacy",
-  1418: "Gothikon",
+  1451: "Heavy Mounted Crossbowman",
+  1452: "Cranequins",
+  1454: "Elite Varangian Guard",
+  1458: "Saxons",
+  1459: "Varangians",
+  1460: "Danes",
+  1462: "Elite Hearth Troop",
+  1464: "Shield Wall",
+  1472: "Elite Jarl",
+  1473: "Vendel Legacy",
+  1474: "Gothikon",
+  1482: "Elite Jomsviking",
+  1483: "Northmen's Fury",
+  1484: "Hamask",
+  1491: "Clerical Recruitment",
+  1496: "Ordonnance Companies",
   1500: "Blank Technology 30",
   1501: "Blank Technology 31",
   1502: "Blank Technology 32",
@@ -607,4 +611,12 @@ const TECH_NAMES: Record<number, string> = {
   1509: "Blank Technology 39",
 };
 
-export const getTechName = (id?: number) => (id ? TECH_NAMES[id] : "Unknown Technology");
+export const getTechName = (id?: number): string => {
+  if (id === undefined) return "Unknown Technology";
+  const name = TECH_NAMES[id];
+  if (!name) {
+    reportUnknownId("tech", id);
+    return "Unknown Technology";
+  }
+  return name;
+};

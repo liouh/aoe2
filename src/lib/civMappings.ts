@@ -1,4 +1,6 @@
 // Auto-generated from AoE2ScenarioParser datasets/object_support.py (CivilizationOld)
+import { reportUnknownId } from "./analytics";
+
 export const CIV_NAMES: Record<number, string> = {
   0: "Gaia",
   1: "Britons",
@@ -67,4 +69,12 @@ export const CIV_NAMES: Record<number, string> = {
   65539: "Full Random",
 };
 
-export const getCivName = (id?: number) => (id ? CIV_NAMES[id] : "Unknown Civ");
+export const getCivName = (id?: number): string => {
+  if (id === undefined) return "Unknown Civ";
+  const name = CIV_NAMES[id];
+  if (!name) {
+    reportUnknownId("civ", id);
+    return "Unknown Civ";
+  }
+  return name;
+};

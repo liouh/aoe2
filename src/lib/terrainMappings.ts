@@ -2,6 +2,8 @@
 // and AoE2ScenarioParser (datasets/terrains.py).
 // Valid terrain IDs in DE range from 0 to 130.
 
+import { reportUnknownId } from "./analytics";
+
 export const TERRAIN_MINIMAP_COLORS: Record<number, string> = {
   0: "#00a900", // Grass 1
   1: "#305db6", // Water, Shallow
@@ -134,4 +136,14 @@ export const TERRAIN_MINIMAP_COLORS: Record<number, string> = {
   128: "#257439", // Forest (Dry South American)
   129: "#1c1c1c", // Black (Walkable)
   130: "#305db6", // Water (Weeds)
+};
+
+export const getTerrainColor = (id?: number): string => {
+  if (id === undefined) return "#cbb892";
+  const color = TERRAIN_MINIMAP_COLORS[id];
+  if (!color) {
+    reportUnknownId("terrain", id);
+    return "#cbb892";
+  }
+  return color;
 };

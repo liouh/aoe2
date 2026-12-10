@@ -1,5 +1,7 @@
 // Based on https://github.com/happyleavesaoc/aoc-mgz/blob/master/mgz/enums.py
 
+import { reportUnknownId } from "./analytics";
+
 export const GAME_TYPES: Record<number, string> = {
   0: "Random Map",
   1: "Regicide",
@@ -17,7 +19,12 @@ export const GAME_TYPES: Record<number, string> = {
   15: "Co-op Campaign",
 };
 
-export const getGameTypeName = (id?: number) => (id !== undefined ? GAME_TYPES[id] : undefined);
+export const getGameTypeName = (id?: number) => {
+  if (id === undefined) return undefined;
+  const name = GAME_TYPES[id];
+  if (!name) reportUnknownId("game_type", id);
+  return name;
+};
 
 export const VICTORY_TYPES: Record<number, string> = {
   0: "Standard",
@@ -28,7 +35,12 @@ export const VICTORY_TYPES: Record<number, string> = {
   11: "Last Man Standing",
 };
 
-export const getVictoryTypeName = (id?: number) => (id !== undefined ? VICTORY_TYPES[id] : undefined);
+export const getVictoryTypeName = (id?: number) => {
+  if (id === undefined) return undefined;
+  const name = VICTORY_TYPES[id];
+  if (!name) reportUnknownId("victory_type", id);
+  return name;
+};
 
 export const STARTING_RESOURCES: Record<number, string> = {
   0: "Standard",
@@ -40,7 +52,15 @@ export const STARTING_RESOURCES: Record<number, string> = {
   6: "Random",
 };
 
-export const getStartingResourcesName = (id?: number) => (id !== undefined ? STARTING_RESOURCES[id] ?? `Resources ${id}` : undefined);
+export const getStartingResourcesName = (id?: number) => {
+  if (id === undefined) return undefined;
+  const name = STARTING_RESOURCES[id];
+  if (!name) {
+    reportUnknownId("starting_resources", id);
+    return `Resources ${id}`;
+  }
+  return name;
+};
 
 export const AGES: Record<number, string> = {
   2: "Dark Age",
@@ -58,7 +78,12 @@ export const getAgeName = (id?: number, type: "starting" | "ending" = "starting"
     if (gameTypeId === 10 || gameTypeId === 13) return "Feudal Age";
     return "Dark Age";
   }
-  return AGES[id] ?? `Age ${id}`;
+  const name = AGES[id];
+  if (!name) {
+    reportUnknownId("age", id);
+    return `Age ${id}`;
+  }
+  return name;
 };
 
 // Game modes that support ranked matchmaking in AoE2 DE (Random Map, Death Match, Empire Wars)
@@ -87,7 +112,12 @@ export const MAP_SIZES: Record<number, string> = {
   480: "Ludicrous",
 };
 
-export const getMapSizeName = (id?: number) => (id !== undefined ? MAP_SIZES[id] : undefined);
+export const getMapSizeName = (id?: number) => {
+  if (id === undefined) return undefined;
+  const name = MAP_SIZES[id];
+  if (!name) reportUnknownId("map_size", id);
+  return name;
+};
 
 // Need a better mapping for map names
 
@@ -317,7 +347,12 @@ export const MAP_TYPES: Record<number, string> = {
   216: "Arabian Desert",
 };
 
-export const getMapName = (id?: number) => (id !== undefined ? MAP_TYPES[id] : undefined);
+export const getMapName = (id?: number) => {
+  if (id === undefined) return undefined;
+  const name = MAP_TYPES[id];
+  if (!name) reportUnknownId("map", id);
+  return name;
+};
 
 export const CHEAT_ID_TO_NAME: Record<number, string> = {
   // All confirmed via marker-tagged replay parsing (v101.103.54800.0)
@@ -357,6 +392,11 @@ export const CHEAT_ID_TO_NAME: Record<number, string> = {
 };
 
 export const getCheatName = (cheatId: number): string => {
-  return CHEAT_ID_TO_NAME[cheatId] ?? `unknown cheat (${cheatId})`;
+  const name = CHEAT_ID_TO_NAME[cheatId];
+  if (!name) {
+    reportUnknownId("cheat", cheatId);
+    return `unknown cheat (${cheatId})`;
+  }
+  return name;
 };
 
