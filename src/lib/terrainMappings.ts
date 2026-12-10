@@ -136,6 +136,9 @@ export const TERRAIN_MINIMAP_COLORS: Record<number, string> = {
   128: "#257439", // Forest (Dry South American)
   129: "#1c1c1c", // Black (Walkable)
   130: "#305db6", // Water (Weeds)
+  131: "#257439", // Forest (Spruce)
+  132: "#257439", // Forest (Spruce Snow)
+  133: "#257439", // Forest (Oak Green)
 };
 
 export const getTerrainColor = (id?: number): string => {
