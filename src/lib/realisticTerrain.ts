@@ -18,7 +18,7 @@ function loadTextureImage(name: string): Promise<HTMLImageElement | null> {
     img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = withAssetVersion(`terrain/${name}.png`);
+    img.src = withAssetVersion(`terrain/${name}.webp`);
   });
   imageCache.set(name, promise);
   return promise;

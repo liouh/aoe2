@@ -228,7 +228,7 @@ function loadCliffManifest(): Promise<CliffManifest | null> {
 function loadCliffSheet(biome: CliffBiome): Promise<HTMLImageElement | null> {
   const existing = cliffSheetCache.get(biome);
   if (existing) return existing;
-  const p = loadImage(`cliffs/${biome}.png`);
+  const p = loadImage(`cliffs/${biome}.webp`);
   cliffSheetCache.set(biome, p);
   return p;
 }
@@ -256,7 +256,7 @@ function loadObstacleManifest() {
 function loadObstacleImage(key: string): Promise<HTMLImageElement | null> {
   const existing = obstacleImageCache.get(key);
   if (existing) return existing;
-  const p = loadImage(`obstacles/${key}.png`);
+  const p = loadImage(`obstacles/${key}.webp`);
   obstacleImageCache.set(key, p);
   return p;
 }
@@ -272,7 +272,7 @@ function loadResourceSprites(): Promise<Partial<Record<ResourceKey, SpriteMeta &
         RESOURCE_KEYS.map(async (key) => {
           const meta = manifest[key];
           if (!meta) return null;
-          const img = await loadImage(`resources/${key}.png`);
+          const img = await loadImage(`resources/${key}.webp`);
           return img ? ([key, { ...meta, img }] as const) : null;
         })
       );

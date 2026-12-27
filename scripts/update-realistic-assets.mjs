@@ -12,9 +12,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import zlib from "node:zlib";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import sharp from "sharp";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -79,23 +79,21 @@ function pngChunk(type, data) {
   return Buffer.concat([len, t, data, c]);
 }
 
-function encodePNG(rgba, w, h, level = 6) {
-  const raw = Buffer.alloc(h * (1 + w * 4));
-  for (let y = 0; y < h; y++) {
-    raw[y * (1 + w * 4)] = 0;
-    raw.set(rgba.subarray(y * w * 4, (y + 1) * w * 4), y * (1 + w * 4) + 1);
+async function encodeWebP(rgba, w, h, quality = 90) {
+  return sharp(Buffer.from(rgba.buffer, rgba.byteOffset, rgba.byteLength), {
+    raw: { width: w, height: h, channels: 4 },
+  })
+    .webp({ quality, alphaQuality: 95 })
+    .toBuffer();
+}
+
+function clearOldPngs(dir) {
+  if (!fs.existsSync(dir)) return;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) clearOldPngs(full);
+    else if (ent.name.toLowerCase().endsWith(".png")) fs.unlinkSync(full);
   }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(w, 0);
-  ihdr.writeUInt32BE(h, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 6;
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    pngChunk("IHDR", ihdr),
-    pngChunk("IDAT", zlib.deflateSync(raw, { level })),
-    pngChunk("IEND", Buffer.alloc(0)),
-  ]);
 }
 
 function decodeDXT(buf, offset, w, h, isDXT5) {
@@ -332,7 +330,8 @@ function shelfPack(items, atlasWidth = 2048, pad = 2) {
 
 console.log(`Using AoE2DE directory: ${AOE2_DIR}\n`);
 
-// ── 1. Terrain textures (512×512 PNG) ───────────────────────────────────────
+// ── 1. Terrain textures (512×512 WebP q82) ──────────────────────────────────
+clearOldPngs(TERRAIN_OUT);
 const tmCode = fs.readFileSync(path.join(ROOT, "src", "lib", "terrainMappings.ts"), "utf8");
 const tmMatch = tmCode.match(/TERRAIN_TEXTURE_NAMES:\s*string\[\]\s*=\s*(\[[\s\S]*?\]);/);
 if (!tmMatch) throw new Error("Could not parse TERRAIN_TEXTURE_NAMES from src/lib/terrainMappings.ts");
@@ -365,14 +364,15 @@ for (const name of uniqueTerrain) {
   if (chosen.w !== TERRAIN_SIZE || chosen.h !== TERRAIN_SIZE) {
     rgba = downsample(rgba, chosen.w, chosen.h, TERRAIN_SIZE, TERRAIN_SIZE);
   }
-  const png = encodePNG(rgba, TERRAIN_SIZE, TERRAIN_SIZE);
-  fs.writeFileSync(path.join(TERRAIN_OUT, `${name}.png`), png);
+  const webp = await encodeWebP(rgba, TERRAIN_SIZE, TERRAIN_SIZE, 82);
+  fs.writeFileSync(path.join(TERRAIN_OUT, `${name}.webp`), webp);
   tCount++;
-  tBytes += png.length;
+  tBytes += webp.length;
 }
-console.log(`Terrain: ${tCount} textures at ${TERRAIN_SIZE}×${TERRAIN_SIZE} (${(tBytes / 1024 / 1024).toFixed(2)} MB)`);
+console.log(`Terrain: ${tCount} textures at ${TERRAIN_SIZE}×${TERRAIN_SIZE} WebP q82 (${(tBytes / 1024 / 1024).toFixed(2)} MB)`);
 
-// ── 2. Resource & forage sprites (1× PNG) ───────────────────────────────────
+// ── 2. Resource & forage sprites (1× WebP q90) ──────────────────────────────
+clearOldPngs(RES_OUT);
 const resourceSpecs = {
   gold: "n_mine_gold_x1.sld",
   stone: "n_mine_stone_x1.sld",
@@ -385,11 +385,11 @@ const resourceSpecs = {
 const resManifest = {};
 for (const [key, fname] of Object.entries(resourceSpecs)) {
   const fr = decodeSLD(path.join(GFX_SRC, fname), 1)[0];
-  fs.writeFileSync(path.join(RES_OUT, `${key}.png`), encodePNG(fr.rgba, fr.w, fr.h, 9));
+  fs.writeFileSync(path.join(RES_OUT, `${key}.webp`), await encodeWebP(fr.rgba, fr.w, fr.h, 90));
   resManifest[key] = { w: fr.w, h: fr.h, anchorX: fr.anchorX, anchorY: fr.anchorY };
 }
 fs.writeFileSync(path.join(RES_OUT, "manifest.json"), JSON.stringify(resManifest, null, 2));
-console.log(`Resources: ${Object.keys(resourceSpecs).length} sprites`);
+console.log(`Resources: ${Object.keys(resourceSpecs).length} WebP sprites`);
 
 // ── 3. Tree species atlas (35 species × up to 4 frames at 0.75× scale) ──────
 const treeSpecs = {
@@ -450,20 +450,22 @@ for (const [key, fname] of Object.entries(treeSpecs)) {
   }
   const frames = decodeSLD(full, 4, TREE_SCALE);
   treeManifest.groups[key] = [];
-  frames.forEach((fr, idx) => {
-    const outName = `${key}_${idx}.png`;
-    const png = encodePNG(fr.rgba, fr.w, fr.h, 6);
-    fs.writeFileSync(path.join(TREES_OUT, outName), png);
+  for (let idx = 0; idx < frames.length; idx++) {
+    const fr = frames[idx];
+    const outName = `${key}_${idx}.webp`;
+    const webp = await encodeWebP(fr.rgba, fr.w, fr.h, 90);
+    fs.writeFileSync(path.join(TREES_OUT, outName), webp);
     treeManifest.groups[key].push({ file: outName, w: fr.w, h: fr.h, anchorX: fr.anchorX, anchorY: fr.anchorY });
-    treeBytes += png.length;
+    treeBytes += webp.length;
     treeItems.push(fr);
-  });
+  }
   treeGroups[key] = treeManifest.groups[key];
 }
 fs.writeFileSync(path.join(TREES_OUT, "manifest.json"), JSON.stringify(treeManifest, null, 2));
-console.log(`Trees: ${Object.keys(treeGroups).length} species, ${treeItems.length} individual PNGs (${(treeBytes / 1024 / 1024).toFixed(2)} MB)`);
+console.log(`Trees: ${Object.keys(treeGroups).length} species, ${treeItems.length} individual WebPs (${(treeBytes / 1024 / 1024).toFixed(2)} MB)`);
 
-// ── 4. Cliffs (6 tall + 4 short = 10 sheets at 1× scale) ────────────────────
+// ── 4. Cliffs (6 tall + 4 short = 10 sheets at 1× WebP q90) ────────────────
+clearOldPngs(CLIFF_OUT);
 const cliffSpecs = {
   default: "n_cliff_default_x1.sld",
   sand: "n_cliff_sand_x1.sld",
@@ -499,15 +501,16 @@ for (const [biome, fname] of Object.entries(cliffSpecs)) {
     }
     entries.push({ x: ox, y: oy, w: fr.w, h: fr.h, anchorX: fr.anchorX, anchorY: fr.anchorY });
   });
-  const png = encodePNG(atlas, aw, ah, 6);
-  fs.writeFileSync(path.join(CLIFF_OUT, `${biome}.png`), png);
+  const webp = await encodeWebP(atlas, aw, ah, 90);
+  fs.writeFileSync(path.join(CLIFF_OUT, `${biome}.webp`), webp);
   cliffManifest[biome] = entries;
-  cBytes += png.length;
+  cBytes += webp.length;
 }
 fs.writeFileSync(path.join(CLIFF_OUT, "manifest.json"), JSON.stringify(cliffManifest, null, 2));
-console.log(`Cliffs: ${Object.keys(cliffManifest).length} sheets (${(cBytes / 1024 / 1024).toFixed(2)} MB)`);
+console.log(`Cliffs: ${Object.keys(cliffManifest).length} WebP sheets (${(cBytes / 1024 / 1024).toFixed(2)} MB)`);
 
-// ── 5. Obstacles (11 mountains + 12 rocks + sea1/2 + panda rock at 1×) ──────
+// ── 5. Obstacles (individual WebPs at 0.75× q90) ────────────────────────────
+clearOldPngs(OBS_OUT);
 const obsSpecs = {
   mountain_01: "n_mountain_01_x1.sld",
   mountain_02: "n_mountain_02_x1.sld",
@@ -612,14 +615,14 @@ for (const [key, fname] of Object.entries(obsSpecs)) {
     continue;
   }
   const fr = decoded[0];
-  const png = encodePNG(fr.rgba, fr.w, fr.h, 6);
-  fs.writeFileSync(path.join(OBS_OUT, `${key}.png`), png);
+  const webp = await encodeWebP(fr.rgba, fr.w, fr.h, 90);
+  fs.writeFileSync(path.join(OBS_OUT, `${key}.webp`), webp);
   obsManifest[key] = { w: fr.w, h: fr.h, anchorX: fr.anchorX, anchorY: fr.anchorY };
   obsCount++;
-  obsBytes += png.length;
+  obsBytes += webp.length;
 }
 fs.writeFileSync(path.join(OBS_OUT, "manifest.json"), JSON.stringify(obsManifest, null, 2));
-console.log(`Obstacles: ${obsCount} individual PNGs (${(obsBytes / 1024 / 1024).toFixed(2)} MB)`);
+console.log(`Obstacles: ${obsCount} individual WebPs (${(obsBytes / 1024 / 1024).toFixed(2)} MB)`);
 
 // ── 6. Emit per-file SHA-256 content hashes for automatic cache busting ─────
 const hashes = {};
@@ -628,7 +631,7 @@ function hashDir(absDir, urlPrefix) {
     const full = path.join(absDir, ent.name);
     if (ent.isDirectory()) {
       hashDir(full, `${urlPrefix}/${ent.name}`);
-    } else if (/\.(png|json)$/i.test(ent.name)) {
+    } else if (/\.(webp|png|json)$/i.test(ent.name)) {
       const digest = crypto.createHash("sha256").update(fs.readFileSync(full)).digest("hex").slice(0, 8);
       hashes[`${urlPrefix}/${ent.name}`] = digest;
     }
