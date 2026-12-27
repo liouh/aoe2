@@ -7,6 +7,7 @@ import { GameTab } from "./components/GameTab";
 import { StatsTab } from "./components/StatsTab";
 import { TimelineTab } from "./components/TimelineTab";
 import { Toggle } from "./components/Toggle";
+import { extractCliffFacets } from "@/lib/realisticCliffs";
 import { parse_rec } from "../aoe2rec-js/aoe2rec_js";
 import {
   buildTimeline,
@@ -90,6 +91,7 @@ interface LoadedReplayData {
   kingTracks: KingTrack[];
   mapResources: Record<string, MapResourceType>;
   mapCliffs: Record<string, boolean>;
+  cliffFacets: Record<number, number>;
   duration: number;
   players: PlayerSummary[];
   timelineStats: PlayerStats[];
@@ -139,6 +141,7 @@ export default function Home() {
   const kingTracks = useMemo(() => replayData?.kingTracks ?? [], [replayData?.kingTracks]);
   const mapResources = useMemo(() => replayData?.mapResources ?? {}, [replayData?.mapResources]);
   const mapCliffs = useMemo(() => replayData?.mapCliffs ?? {}, [replayData?.mapCliffs]);
+  const cliffFacets = useMemo(() => replayData?.cliffFacets ?? {}, [replayData?.cliffFacets]);
   const duration = replayData?.duration ?? 0;
   const players = useMemo(() => replayData?.players ?? [], [replayData?.players]);
   const timelineStats = useMemo(() => replayData?.timelineStats ?? [], [replayData?.timelineStats]);
@@ -247,7 +250,11 @@ export default function Home() {
       setLoadingStep(1);
       await waitForPaint();
 
-      const parsed = normalizeReplay(parse_rec(buffer));
+      const [parsedRaw, cliffFacets] = await Promise.all([
+        Promise.resolve().then(() => parse_rec(buffer)),
+        extractCliffFacets(buffer),
+      ]);
+      const parsed = normalizeReplay(parsedRaw);
 
       if (typeof window !== "undefined") {
         (window as any).__aoe2rec = parsed;
@@ -270,6 +277,7 @@ export default function Home() {
         kingTracks: timeline.kingTracks,
         mapResources: timeline.mapResources,
         mapCliffs: timeline.mapCliffs,
+        cliffFacets,
         duration: gameDuration,
         players,
         timelineStats,
@@ -455,6 +463,7 @@ export default function Home() {
             kingTracks={kingTracks}
             mapResources={mapResources}
             mapCliffs={mapCliffs}
+            cliffFacets={cliffFacets}
             duration={duration}
             selectedTime={selectedTime}
             setSelectedTime={setSelectedTime}

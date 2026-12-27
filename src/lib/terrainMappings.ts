@@ -150,3 +150,33 @@ export const getTerrainColor = (id?: number): string => {
   }
   return color;
 };
+
+// Maps terrain ID (0..130+) to AoE2:DE texture base name under /terrain/<name>.png.
+// BC7 pasture textures and uncompressed corruption fall back to matching farm/black textures.
+export const TERRAIN_TEXTURE_NAMES: string[] = [
+  "g_grs", "g_wtr", "g_bch", "g_ds3", "g_sha", "g_for", "g_des", "g_fm1", "g_fm2", "g_gr3",
+  "g_for", "g_ds2", "g_gr2", "g_pal", "g_pal", "g_wtr", "g_grs", "g_for", "g_for", "g_for",
+  "g_for", "g_snf", "g_wt2", "g_wt3", "g_rd1", "g_rd2", "g_ic2", "g_ds2", "g_wtr", "g_fc1",
+  "g_fc2", "g_fc3", "g_sno", "o_snd", "o_sng", "g_ice", "g_snd", "g_ice_beach", "o_sr1", "o_sr2",
+  "g_rck", "g_gr5", "g_ds4", "o_rd3", "o_gr4", "g_pal1", "g_qs", "g_bla", "g_des", "g_ds4",
+  "g_gr5", "g_bc4", "g_bc2", "g_bc3", "g_sh3", "g_sh3", "g_fo2", "g_wt4", "g_wt5", "g_sh2",
+  "g_gr6", "o_rd4", "o_fo2", "g_rm1", "g_rm2", "g_rc1", "g_rc2", "g_rc3", "g_r01", "g_bla",
+  "g_gravel_default", "g_underbrush_leaves", "g_snf", "g_sno", "g_sno", "g_sr2", "g_gr4", "g_fo2", "g_rd5", "g_bch",
+  "g_beach_wet", "g_gravel_wet", "g_rock_wet", "g_gr6", "o_mod", "o_mod", "o_mod", "o_mod", "g_for", "g_for",
+  "g_sha", "g_beach_wet", "g_for", "o_mod", "o_mod", "g_wt_green", "g_wt_brown", "o_mod", "o_mod", "o_mod",
+  "g_gr7", "g_qs2", "g_ds5", "o_rd5", "g_for", "g_snf", "g_snf", "g_beach_wet", "g_gravel_wet", "g_rock_wet",
+  "g_for", "g_sh4", "g_gr2", "g_fo2", "g_wt_yellow", "g_sh5", "g_wt_yellow2", "g_fm1", "g_fm2", "g_fc1",
+  "g_fc2", "g_fc3", "g_gr8", "g_gr9", "g_sn2", "g_sn2", "g_sn2", "g_ic3", "g_for", "g_bla",
+  "g_wtr", "g_for", "g_snf", "g_for",
+];
+
+export const getTerrainTextureName = (id?: number): string => {
+  if (id === undefined || id < 0 || id >= TERRAIN_TEXTURE_NAMES.length) return "g_grs";
+  return TERRAIN_TEXTURE_NAMES[id] ?? "g_grs";
+};
+
+export const getTerrainWaterDepth = (textureName: string): number => {
+  if (/^g_wt/.test(textureName)) return 1.0;
+  if (/^g_sh/.test(textureName)) return 0.55;
+  return 0;
+};

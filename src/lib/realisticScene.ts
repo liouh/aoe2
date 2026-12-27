@@ -1,0 +1,659 @@
+import { getBuildingFootprint, getEntity, getEntityName } from "./entityMappings";
+import type { MapResourceType } from "./replayProcessor";
+import { getTerrainTextureName } from "./terrainMappings";
+import { withAssetVersion } from "./realisticAssetHashes";
+
+interface SpriteMeta {
+  w: number;
+  h: number;
+  anchorX: number;
+  anchorY: number;
+}
+
+interface AtlasFrameMeta extends SpriteMeta {
+  x: number;
+  y: number;
+}
+
+type CliffBiome =
+  | "default"
+  | "sand"
+  | "snow"
+  | "limestone"
+  | "marble"
+  | "terrace"
+  | "short_default"
+  | "short_sand"
+  | "short_snow"
+  | "short_marble";
+
+type CliffManifest = Record<CliffBiome, AtlasFrameMeta[]>;
+type ResourceKey =
+  | "gold"
+  | "stone"
+  | "forage"
+  | "forage_fruit"
+  | "forage_papaya"
+  | "forage_pineapple"
+  | "relic";
+
+const RESOURCE_KEYS: ResourceKey[] = [
+  "gold",
+  "stone",
+  "forage",
+  "forage_fruit",
+  "forage_papaya",
+  "forage_pineapple",
+  "relic",
+];
+
+// AoE2:DE x1 sprites are authored at ~96px horizontal tile width.
+const X1_TILE_WIDTH = 96;
+const MAX_CANVAS_DIM = 4096;
+
+const OBSTACLE_ID_TO_KEY: Record<number, string> = {
+  // Mountains
+  310: "mountain_01",
+  311: "mountain_02",
+  744: "mountain_03",
+  745: "mountain_04",
+  1041: "mountain_05",
+  1042: "mountain_06",
+  1043: "mountain_07",
+  1044: "mountain_08",
+  1045: "mountain_09",
+  1046: "mountain_10",
+  1047: "mountain_11",
+  // Rocks
+  389: "rock_sea1",
+  396: "rock_sea2",
+  623: "rock_1",
+  918: "rock_2",
+  1323: "rock_2",
+  2515: "rock_3",
+  1048: "rock_formation1",
+  1049: "rock_formation2",
+  1050: "rock_formation3",
+  1148: "rock_beach",
+  1149: "rock_jungle",
+  1967: "rock_mossy",
+  2008: "rock_pillar",
+  2009: "rock_limestone",
+  2734: "rock_snow",
+  // Campaign & scenario props, ruins, monuments
+  855: "old_stone_head",
+  856: "roman_ruins",
+  858: "broken_cart",
+  1092: "stelae_a",
+  1093: "stelae_b",
+  1094: "stelae_c",
+  1176: "trowulan_gate",
+  1191: "stupa",
+  1201: "pagoda_a",
+  1202: "pagoda_b",
+  1203: "pagoda_c",
+  1562: "paifang_gate",
+  1567: "well",
+  1784: "indian_ruins",
+  1807: "svan_tower",
+  1836: "chapel",
+  1837: "castle_ruins",
+  1838: "church_ruins",
+  1991: "fountain",
+  2005: "pagoda_d",
+  2006: "pagoda_e",
+  2007: "garden_pavilion",
+  2023: "burned_building_b",
+  2024: "asian_market_stalls",
+  2035: "burned_building_e",
+  2058: "huabiao_totem",
+  2059: "que_tower",
+  2082: "panda_rock",
+  2170: "oysters",
+  2251: "mesopotamian_pillars",
+  2252: "mesopotamian_garden",
+  2274: "archaic_fence",
+  2350: "mesopotamian_ruins",
+  2351: "tholos_shrine",
+  2457: "beached_whale",
+  2504: "burned_building_achaemenid",
+  2505: "burned_building_greek",
+  2508: "burned_building_thracian",
+  2509: "burned_building_puru",
+  2514: "puru_ruins",
+  2528: "fountain_antiquity",
+  2530: "theatre",
+  2606: "burned_building_c",
+  2744: "burned_building_d",
+  // Additional scenario props
+  857: "haystack",
+  1171: "buddha_a",
+  1172: "buddha_b",
+  1173: "buddha_c",
+  1174: "buddha_d",
+  1563: "nubian_pyramid",
+  1566: "temple_ruin",
+  1778: "rekhadeul_temple",
+  2234: "medi_ruins",
+  2235: "medi_courtyard_wall",
+  2278: "garden_hedge",
+  2292: "broken_cart",
+  2585: "howler_monkey",
+};
+
+const TREE_ID_TO_SPECIES: Record<number, string> = {
+  302: "tree_bush_a",
+  348: "tree_bamboo",
+  349: "tree_oak",
+  350: "tree_pine",
+  351: "tree_palm",
+  399: "tree_oak",
+  400: "tree_oak",
+  401: "tree_oak",
+  402: "tree_oak",
+  403: "tree_oak",
+  404: "tree_oak",
+  405: "tree_oak",
+  406: "tree_oak",
+  407: "tree_oak",
+  408: "tree_oak",
+  409: "tree_oak",
+  410: "tree_oak",
+  411: "tree_oak",
+  413: "tree_snow_pine",
+  414: "tree_jungle",
+  768: "tree_oak",
+  1051: "tree_dragon",
+  1052: "tree_baobab",
+  1053: "tree_bush_b",
+  1054: "tree_bush_c",
+  1063: "tree_acacia",
+  1144: "tree_mangrove",
+  1146: "tree_rainforest",
+  1248: "tree_autumn_oak",
+  1249: "tree_snow_autumn_oak",
+  1250: "tree_dead",
+  1347: "tree_cypress",
+  1348: "tree_italian_pine",
+  1349: "tree_olive",
+  1350: "tree_reeds",
+  1717: "tree_birch",
+  1984: "tree_lush_bamboo",
+  2016: "tree_asian_pine",
+  2017: "tree_peach_blossom",
+  2025: "tree_willow",
+  2027: "tree_asian_maple_green",
+  2028: "tree_asian_maple_autumn",
+  2529: "tree_cypress",
+  2567: "tree_green_oak",
+  2570: "tree_monkey_puzzle",
+  2580: "tree_brazilwood",
+  2583: "tree_wax_palm",
+  2731: "tree_spruce",
+  2732: "tree_spruce_snow",
+  2733: "tree_bush_d",
+};
+
+interface TreeFileMeta extends SpriteMeta {
+  file: string;
+}
+
+// Cached asset loaders (individual files loaded lazily per map with content-hash cache busting)
+let cliffManifestPromise: Promise<CliffManifest | null> | null = null;
+const cliffSheetCache = new Map<CliffBiome, Promise<HTMLImageElement | null>>();
+let obstacleManifestPromise: Promise<{ scale: number; manifest: Record<string, SpriteMeta> } | null> | null = null;
+const obstacleImageCache = new Map<string, Promise<HTMLImageElement | null>>();
+let resourceSpritesPromise: Promise<Record<ResourceKey, SpriteMeta & { img: HTMLImageElement }> | null> | null = null;
+let treeManifestPromise: Promise<{ scale: number; groups: Record<string, TreeFileMeta[]> } | null> | null = null;
+const treeImageCache = new Map<string, Promise<HTMLImageElement | null>>();
+
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = withAssetVersion(src);
+  });
+}
+
+function loadCliffManifest(): Promise<CliffManifest | null> {
+  if (cliffManifestPromise) return cliffManifestPromise;
+  cliffManifestPromise = fetch(withAssetVersion("/cliffs/manifest.json"))
+    .then((r) => (r.ok ? (r.json() as Promise<CliffManifest>) : null))
+    .catch(() => null);
+  return cliffManifestPromise;
+}
+
+function loadCliffSheet(biome: CliffBiome): Promise<HTMLImageElement | null> {
+  const existing = cliffSheetCache.get(biome);
+  if (existing) return existing;
+  const p = loadImage(`/cliffs/${biome}.png`);
+  cliffSheetCache.set(biome, p);
+  return p;
+}
+
+function loadObstacleManifest() {
+  if (obstacleManifestPromise) return obstacleManifestPromise;
+  obstacleManifestPromise = (async () => {
+    try {
+      const res = await fetch(withAssetVersion("/obstacles/manifest.json"));
+      if (!res.ok) return null;
+      const raw = (await res.json()) as Record<string, SpriteMeta | number>;
+      const scale = typeof raw._scale === "number" ? raw._scale : 0.75;
+      const manifest: Record<string, SpriteMeta> = {};
+      for (const [k, v] of Object.entries(raw)) {
+        if (k !== "_scale" && typeof v === "object" && v !== null) manifest[k] = v;
+      }
+      return { scale, manifest };
+    } catch {
+      return null;
+    }
+  })();
+  return obstacleManifestPromise;
+}
+
+function loadObstacleImage(key: string): Promise<HTMLImageElement | null> {
+  const existing = obstacleImageCache.get(key);
+  if (existing) return existing;
+  const p = loadImage(`/obstacles/${key}.png`);
+  obstacleImageCache.set(key, p);
+  return p;
+}
+
+function loadResourceSprites() {
+  if (resourceSpritesPromise) return resourceSpritesPromise;
+  resourceSpritesPromise = (async () => {
+    try {
+      const res = await fetch(withAssetVersion("/resources/manifest.json"));
+      if (!res.ok) return null;
+      const manifest = (await res.json()) as Record<ResourceKey, SpriteMeta>;
+      const entries = await Promise.all(
+        RESOURCE_KEYS.map(async (key) => {
+          const meta = manifest[key];
+          if (!meta) return null;
+          const img = await loadImage(`/resources/${key}.png`);
+          return img ? ([key, { ...meta, img }] as const) : null;
+        })
+      );
+      const loaded = {} as Record<ResourceKey, SpriteMeta & { img: HTMLImageElement }>;
+      for (const e of entries) {
+        if (!e) return null;
+        loaded[e[0]] = e[1];
+      }
+      return loaded;
+    } catch {
+      return null;
+    }
+  })();
+  return resourceSpritesPromise;
+}
+
+function loadTreeManifest() {
+  if (treeManifestPromise) return treeManifestPromise;
+  treeManifestPromise = (async () => {
+    try {
+      const res = await fetch(withAssetVersion("/resources/trees/manifest.json"));
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        scale?: number;
+        groups: Record<string, TreeFileMeta[]>;
+      };
+      return { scale: data.scale ?? 0.75, groups: data.groups };
+    } catch {
+      return null;
+    }
+  })();
+  return treeManifestPromise;
+}
+
+function loadTreeImage(file: string): Promise<HTMLImageElement | null> {
+  const existing = treeImageCache.get(file);
+  if (existing) return existing;
+  const p = loadImage(`/resources/trees/${file}`);
+  treeImageCache.set(file, p);
+  return p;
+}
+
+function pickCliffBiome(
+  typeId: number,
+  x: number,
+  y: number,
+  tiles: Array<{ terrain_type?: number }> | undefined,
+  sizeX: number,
+  sizeY: number
+): CliffBiome {
+  if (typeId >= 2190 && typeId <= 2198) return "short_marble";
+  if (typeId >= 2199 && typeId <= 2207) return "short_default";
+  if (typeId >= 2208 && typeId <= 2216) return "short_sand";
+  if (typeId >= 2217 && typeId <= 2225) return "short_snow";
+
+  if (typeId >= 1849 && typeId <= 1857) return "sand";
+  if (typeId >= 1858 && typeId <= 1866) return "snow";
+  if (typeId >= 2069 && typeId <= 2077) return "limestone";
+  if (typeId >= 2178 && typeId <= 2186) return "marble";
+  if (typeId >= 2651 && typeId <= 2659) return "terrace";
+
+  const tx = Math.max(0, Math.min(sizeX - 1, Math.floor(x)));
+  const ty = Math.max(0, Math.min(sizeY - 1, Math.floor(y)));
+  const tex = getTerrainTextureName(tiles?.[ty * sizeX + tx]?.terrain_type);
+  if (tex.startsWith("g_sn") || tex.startsWith("g_ic")) return "snow";
+  if (tex.startsWith("g_ds") || tex.startsWith("g_bc") || tex.startsWith("g_pal")) return "sand";
+  return "default";
+}
+
+function hashCoord(x: number, y: number): number {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = ((h ^ (h >>> 13)) * 1274126177) | 0;
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+function fallbackTreeSpecies(x: number, y: number, terrainType?: number): string {
+  const tex = getTerrainTextureName(terrainType);
+  const h = hashCoord(x, y);
+  if (tex.startsWith("g_sn") || tex.startsWith("g_ic")) return "tree_snow_pine";
+  if (tex === "g_pal" || tex === "g_pal1" || tex.startsWith("g_ds") || tex.startsWith("g_bc")) {
+    return h % 4 === 0 ? "tree_acacia" : "tree_palm";
+  }
+  if (tex === "g_fo2") return h % 4 === 0 ? "tree_bamboo" : "tree_jungle";
+  return h % 7 === 0 ? "tree_pine" : "tree_oak";
+}
+
+function getInitialInstances(replay: any): any[] {
+  const zheader = replay?.zheader ?? replay?.chapters?.[0]?.zheader;
+  const initialMap = zheader?.initial;
+  if (!initialMap) return [];
+  const list =
+    typeof initialMap.get === "function"
+      ? initialMap.get("initial_object_instances")
+      : initialMap.initial_object_instances;
+  return Array.isArray(list) ? list : [];
+}
+
+/**
+ * Renders cliffs, obstacles (mountains, rocks, ruins, monuments, campaign props,
+ * and #713600 fallbacks), trees, gold, stone, forage variants, and relics in ONE
+ * unified back-to-front depth-sorted pass so trees behind tall cliffs/mountains
+ * are properly occluded.
+ */
+export async function renderRealisticObjects(opts: {
+  replay: any;
+  mapResources: Record<string, MapResourceType>;
+  tiles: Array<{ terrain_type?: number; isCliff?: boolean }> | undefined;
+  sizeX: number;
+  sizeY: number;
+  terrainScale: number;
+  cliffFacets?: Record<number, number>;
+  showObstacles: boolean;
+  showResources: boolean;
+  showRelics: boolean;
+  isCancelled?: () => boolean;
+}): Promise<HTMLCanvasElement | null> {
+  const {
+    replay,
+    mapResources,
+    tiles,
+    sizeX,
+    sizeY,
+    terrainScale,
+    cliffFacets,
+    showObstacles,
+    showResources,
+    showRelics,
+    isCancelled,
+  } = opts;
+
+  if (typeof document === "undefined" || sizeX <= 0 || sizeY <= 0) return null;
+  if (!showObstacles && !showResources && !showRelics) return null;
+
+  const instances = getInitialInstances(replay);
+
+  type DrawItem =
+    | { kind: "cliff"; x: number; y: number; sx: number; sy: number; depth: number; objectId: number; biome: CliffBiome }
+    | { kind: "obstacle"; x: number; y: number; sx: number; sy: number; depth: number; key: string }
+    | { kind: "fallback"; x: number; y: number; sx: number; sy: number; depth: number; w: number; h: number }
+    | { kind: "tree"; x: number; y: number; sx: number; sy: number; depth: number; species: string; seed: number }
+    | { kind: "resource"; x: number; y: number; sx: number; sy: number; depth: number; key: ResourceKey; scaleMul: number };
+
+  const rawWidth = (sizeX + sizeY) * terrainScale * 0.5;
+  const rawHeight = (sizeX + sizeY) * terrainScale * 0.25;
+  const fit = Math.min(1, MAX_CANVAS_DIM / Math.max(1, rawWidth, rawHeight));
+  const effScale = terrainScale * fit;
+  const width = Math.max(1, Math.round(rawWidth * fit));
+  const height = Math.max(1, Math.round(rawHeight * fit));
+  const offOriginX = sizeX * effScale * 0.5;
+
+  const toOffscreen = (x: number, y: number) => {
+    const rx = y;
+    const ry = sizeX - x;
+    return {
+      x: (rx - ry) * effScale * 0.5 + offOriginX,
+      y: (rx + ry) * effScale * 0.25,
+    };
+  };
+
+  const forageVariants = new Map<string, ResourceKey>();
+  const treeSpeciesByCoord = new Map<string, string>();
+  const items: DrawItem[] = [];
+
+  for (const obj of instances) {
+    if (obj?.player_id !== 0) continue;
+    if (typeof obj.x !== "number" || typeof obj.y !== "number") continue;
+    const tid = obj.object_type_id;
+    const coord = `${Math.floor(obj.x)},${Math.floor(obj.y)}`;
+
+    if (showResources) {
+      if (tid === 1059) forageVariants.set(coord, "forage_fruit");
+      else if (tid === 2599) forageVariants.set(coord, "forage_papaya");
+      else if (tid === 2650) forageVariants.set(coord, "forage_pineapple");
+      else if (TREE_ID_TO_SPECIES[tid]) treeSpeciesByCoord.set(coord, TREE_ID_TO_SPECIES[tid]);
+    }
+
+    if (!showObstacles) continue;
+    const entity = getEntity(tid);
+    if (entity?.class === 6) {
+      const p = toOffscreen(obj.x, obj.y);
+      items.push({
+        kind: "cliff",
+        x: obj.x,
+        y: obj.y,
+        sx: p.x,
+        sy: p.y,
+        depth: p.y,
+        objectId: typeof obj.object_id === "number" ? obj.object_id : 0,
+        biome: pickCliffBiome(tid, obj.x, obj.y, tiles, sizeX, sizeY),
+      });
+    } else if (OBSTACLE_ID_TO_KEY[tid]) {
+      const p = toOffscreen(obj.x, obj.y);
+      items.push({
+        kind: "obstacle",
+        x: obj.x,
+        y: obj.y,
+        sx: p.x,
+        sy: p.y,
+        depth: p.y,
+        key: OBSTACLE_ID_TO_KEY[tid],
+      });
+    } else if (entity?.class === 1) {
+      const name = (getEntityName(tid) ?? "").toLowerCase();
+      const isResourceOrBlocker =
+        name.includes("blocker") ||
+        name.includes("gold mine") ||
+        name.includes("stone mine") ||
+        name === "relic" ||
+        name.includes("forage bush") ||
+        name.includes("fruit bush") ||
+        name.includes("pineapple bush") ||
+        name.includes("papaya tree") ||
+        name.includes("tree") ||
+        name.includes("bush") ||
+        name.includes("reeds");
+      if (!isResourceOrBlocker) {
+        const fp = getBuildingFootprint(tid);
+        if (fp.w > 0 && fp.h > 0) {
+          const p = toOffscreen(obj.x, obj.y);
+          items.push({ kind: "fallback", x: obj.x, y: obj.y, sx: p.x, sy: p.y, depth: p.y, w: fp.w, h: fp.h });
+        }
+      }
+    }
+  }
+
+  for (const [coord, type] of Object.entries(mapResources)) {
+    const isRelic = type === "relic";
+    if (isRelic && !showRelics) continue;
+    if (!isRelic && !showResources) continue;
+    const [xs, ys] = coord.split(",");
+    const x = Number(xs);
+    const y = Number(ys);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const p = toOffscreen(x + 0.5, y + 0.5);
+
+    if (type === "relic" || type === "gold" || type === "stone" || type === "forage") {
+      const key: ResourceKey = type === "forage" ? (forageVariants.get(coord) ?? "forage") : type;
+      const scaleMul = type === "relic" ? 1.35 : type === "forage" ? 1.05 : 1.1;
+      items.push({ kind: "resource", x, y, sx: p.x, sy: p.y, depth: p.y, key, scaleMul });
+    } else {
+      const tile = tiles && x >= 0 && y >= 0 && x < sizeX && y < sizeY ? tiles[y * sizeX + x] : undefined;
+      const species = treeSpeciesByCoord.get(coord) ?? fallbackTreeSpecies(x, y, tile?.terrain_type);
+      items.push({ kind: "tree", x, y, sx: p.x, sy: p.y, depth: p.y, species, seed: hashCoord(x, y) });
+    }
+  }
+
+  if (items.length === 0) return null;
+
+  const needCliffs = items.some((i) => i.kind === "cliff");
+  const needObs = items.some((i) => i.kind === "obstacle");
+  const needRes = items.some((i) => i.kind === "resource");
+  const needTrees = items.some((i) => i.kind === "tree");
+
+  const [cliffManifest, obstacleManifest, resourceSprites, treeManifest] = await Promise.all([
+    needCliffs ? loadCliffManifest() : Promise.resolve(null),
+    needObs ? loadObstacleManifest() : Promise.resolve(null),
+    needRes ? loadResourceSprites() : Promise.resolve(null),
+    needTrees ? loadTreeManifest() : Promise.resolve(null),
+  ]);
+  if (isCancelled?.()) return null;
+
+  // Load ONLY the cliff sheets, obstacle PNGs, and tree PNGs actually used on this map
+  const cliffSheets = new Map<CliffBiome, HTMLImageElement>();
+  const obsImages = new Map<string, HTMLImageElement>();
+  const treeImages = new Map<string, HTMLImageElement>();
+
+  const loadTasks: Promise<void>[] = [];
+  if (needCliffs && cliffManifest) {
+    const biomes = [...new Set(items.flatMap((i) => (i.kind === "cliff" ? [i.biome] : [])))];
+    loadTasks.push(
+      Promise.all(biomes.map(async (b) => {
+        const img = await loadCliffSheet(b);
+        if (img) cliffSheets.set(b, img);
+      })).then(() => {})
+    );
+  }
+  if (needObs && obstacleManifest) {
+    const obsKeys = [...new Set(items.flatMap((i) => (i.kind === "obstacle" ? [i.key] : [])))];
+    loadTasks.push(
+      Promise.all(obsKeys.map(async (k) => {
+        if (!obstacleManifest.manifest[k]) return;
+        const img = await loadObstacleImage(k);
+        if (img) obsImages.set(k, img);
+      })).then(() => {})
+    );
+  }
+  if (needTrees && treeManifest) {
+    const treeFiles = new Set<string>();
+    for (const item of items) {
+      if (item.kind !== "tree") continue;
+      const group = treeManifest.groups[item.species] ?? treeManifest.groups.tree_oak;
+      const fr = group?.[item.seed % group.length];
+      if (fr) treeFiles.add(fr.file);
+    }
+    loadTasks.push(
+      Promise.all([...treeFiles].map(async (file) => {
+        const img = await loadTreeImage(file);
+        if (img) treeImages.set(file, img);
+      })).then(() => {})
+    );
+  }
+  await Promise.all(loadTasks);
+  if (isCancelled?.()) return null;
+
+  // Unified back-to-front depth sort across ALL object categories
+  items.sort((a, b) => a.depth - b.depth);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const cliffScale = effScale / X1_TILE_WIDTH;
+  const obsScale = effScale / (X1_TILE_WIDTH * (obstacleManifest?.scale ?? 0.75));
+  const treeScale = (effScale / (X1_TILE_WIDTH * (treeManifest?.scale ?? 0.75))) * 0.92;
+
+  for (const item of items) {
+    if (item.kind === "cliff") {
+      if (!cliffManifest) continue;
+      const sheet = cliffSheets.get(item.biome) ?? cliffSheets.get("default");
+      const frames = cliffManifest[item.biome] ?? cliffManifest.default;
+      if (!sheet || !frames) continue;
+      const fr = frames[(cliffFacets?.[item.objectId] ?? 0) % frames.length];
+      if (!fr) continue;
+      ctx.drawImage(
+        sheet,
+        fr.x, fr.y, fr.w, fr.h,
+        item.sx - fr.anchorX * cliffScale,
+        item.sy - fr.anchorY * cliffScale,
+        fr.w * cliffScale,
+        fr.h * cliffScale
+      );
+    } else if (item.kind === "obstacle" && obstacleManifest) {
+      const fr = obstacleManifest.manifest[item.key];
+      const img = obsImages.get(item.key);
+      if (!fr || !img) continue;
+      ctx.drawImage(
+        img,
+        item.sx - fr.anchorX * obsScale,
+        item.sy - fr.anchorY * obsScale,
+        fr.w * obsScale,
+        fr.h * obsScale
+      );
+    } else if (item.kind === "fallback") {
+      const startX = Math.floor(item.x - item.w / 2);
+      const startY = Math.floor(item.y - item.h / 2);
+      const p1 = toOffscreen(startX, startY);
+      const p2 = toOffscreen(startX + item.w, startY);
+      const p3 = toOffscreen(startX + item.w, startY + item.h);
+      const p4 = toOffscreen(startX, startY + item.h);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.lineTo(p4.x, p4.y);
+      ctx.closePath();
+      ctx.fillStyle = "#713600";
+      ctx.fill();
+      ctx.strokeStyle = "#4d2500";
+      ctx.lineWidth = Math.max(0.75, effScale * 0.05);
+      ctx.stroke();
+    } else if (item.kind === "tree" && treeManifest) {
+      const group = treeManifest.groups[item.species] ?? treeManifest.groups.tree_oak;
+      if (!group || group.length === 0) continue;
+      const fr = group[item.seed % group.length];
+      const img = fr && treeImages.get(fr.file);
+      if (!fr || !img) continue;
+      ctx.drawImage(
+        img,
+        item.sx - fr.anchorX * treeScale,
+        item.sy - fr.anchorY * treeScale,
+        fr.w * treeScale,
+        fr.h * treeScale
+      );
+    } else if (item.kind === "resource" && resourceSprites) {
+      const sp = resourceSprites[item.key];
+      const s = cliffScale * item.scaleMul;
+      ctx.drawImage(sp.img, item.sx - sp.anchorX * s, item.sy - sp.anchorY * s, sp.w * s, sp.h * s);
+    }
+  }
+
+  return canvas;
+}

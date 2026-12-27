@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type KingTrack, type MapResourceType, type MatchInfo, type TimelineEvent } from "@/lib/replayProcessor";
 import { Select, type SelectOption } from "./Select";
+import { Toggle } from "./Toggle";
 import { getTerrainColor } from "@/lib/terrainMappings";
+import { renderRealisticTerrain } from "@/lib/realisticTerrain";
+import { renderRealisticObjects } from "@/lib/realisticScene";
 import {
   getBuildingFootprint,
   isFarmId,
@@ -106,11 +109,6 @@ const VIEW_OPTIONS = [
     layers: ["terrain", "obstacles", "resources", "relics"],
   },
   {
-    id: "moves",
-    label: "Unit moves view",
-    layers: ["terrain", "landmark_icons", "kings", "moves"],
-  },
-  {
     id: "zen",
     label: "Zen view",
     layers: ["footprints", "farms"],
@@ -124,6 +122,7 @@ interface MinimapProps {
   kingTracks?: KingTrack[];
   mapResources: Record<string, MapResourceType>;
   mapCliffs?: Record<string, boolean>;
+  cliffFacets?: Record<number, number>;
   duration: number;
   selectedTime: number;
   setSelectedTime: (time: number | ((prev: number) => number)) => void;
@@ -175,6 +174,7 @@ export function Minimap({
   kingTracks = [],
   mapResources,
   mapCliffs,
+  cliffFacets,
   duration,
   selectedTime,
   setSelectedTime,
@@ -208,6 +208,11 @@ export function Minimap({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const terrainCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const realisticTerrainCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const realisticObjectsCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const realisticObjectsKeyRef = useRef<string>("");
+  const [realisticMode, setRealisticMode] = useState(true);
+  const [realisticTerrainVersion, setRealisticTerrainVersion] = useState(0);
   const obstacleCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const resourceCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const relicCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -316,6 +321,7 @@ export function Minimap({
     const view = VIEW_OPTIONS.find(p => p.id === id);
     if (view) {
       setMinimapViewFilters(view.layers);
+      setRealisticMode(id !== "classic");
     }
   };
 
@@ -331,45 +337,54 @@ export function Minimap({
   };
 
   const filters = useMemo(() => (
-    <>
-      <Select
-        options={viewSelectOptions}
-        selectedId={currentViewId}
-        onSelect={(id) => handleViewSelect(id as string)}
-        placeholder="Custom view"
-        align="left"
-        className="w-[140px]"
-      />
-      <Select
-        options={minimapViewOptions}
-        selectedId={minimapViewFilters}
-        onSelect={(id) => {
-          setMinimapViewFilters(prev => {
-            const isAdding = !prev.includes(id as string);
-            let next = isAdding ? [...prev, id as string] : prev.filter(f => f !== id);
+    <div className="flex flex-col items-start gap-2">
+      <div className="flex items-center gap-2">
+        <Select
+          options={viewSelectOptions}
+          selectedId={currentViewId}
+          onSelect={(id) => handleViewSelect(id as string)}
+          placeholder="Custom view"
+          align="left"
+          className="w-[140px]"
+        />
+        <Select
+          options={minimapViewOptions}
+          selectedId={minimapViewFilters}
+          onSelect={(id) => {
+            setMinimapViewFilters(prev => {
+              const isAdding = !prev.includes(id as string);
+              let next = isAdding ? [...prev, id as string] : prev.filter(f => f !== id);
 
-            if (id === "footprints") {
-              if (isAdding) {
-                if (!next.includes("farms")) next.push("farms");
-                if (!next.includes("icons")) next.push("icons");
-              } else {
-                next = next.filter(f => f !== "farms" && f !== "icons");
+              if (id === "footprints") {
+                if (isAdding) {
+                  if (!next.includes("farms")) next.push("farms");
+                  if (!next.includes("icons")) next.push("icons");
+                } else {
+                  next = next.filter(f => f !== "farms" && f !== "icons");
+                }
+              } else if ((id === "farms" || id === "icons") && isAdding) {
+                if (!next.includes("footprints")) next.push("footprints");
               }
-            } else if ((id === "farms" || id === "icons") && isAdding) {
-              if (!next.includes("footprints")) next.push("footprints");
-            }
 
-            return next;
-          });
-        }}
-        multi
-        multiLabel="layers"
-        placeholder="Select layers"
-        align="left"
-        className="w-[100px]"
-      />
-    </>
-  ), [minimapViewOptions, minimapViewFilters, viewSelectOptions, currentViewId]);
+              return next;
+            });
+          }}
+          multi
+          multiLabel="layers"
+          placeholder="Select layers"
+          align="left"
+          className="w-[100px]"
+        />
+      </div>
+      <div className="ml-1.5">
+        <Toggle
+          label="Realistic terrain"
+          checked={realisticMode}
+          onChange={setRealisticMode}
+        />
+      </div>
+    </div>
+  ), [minimapViewOptions, minimapViewFilters, viewSelectOptions, currentViewId, realisticMode]);
 
   const fullscreenButton = (extraClass = "") => (
     <button
@@ -502,11 +517,83 @@ export function Minimap({
     setHoveredEntity(null);
     iconCacheRef.current.clear();
     terrainCanvasRef.current = null;
+    realisticTerrainCanvasRef.current = null;
+    realisticObjectsCanvasRef.current = null;
+    realisticObjectsKeyRef.current = "";
     obstacleCanvasRef.current = null;
     resourceCanvasRef.current = null;
     relicCanvasRef.current = null;
     readyReplayRef.current = null;
   }, [replay]);
+
+  // Lazily render WebGL 2 realistic terrain + AoE2 resource/relic sprites when Realistic mode is toggled on
+  useEffect(() => {
+    if (!realisticMode) return;
+    const sizeX = mapInfo?.size_x;
+    const sizeY = mapInfo?.size_y;
+    const tiles = mapInfo?.tiles;
+    if (!sizeX || !sizeY || !tiles || tiles.length < sizeX * sizeY) return;
+
+    const needTerrain = !realisticTerrainCanvasRef.current;
+    const objectsKey = `${showObstacles ? 1 : 0}${showResources ? 1 : 0}${showRelics ? 1 : 0}`;
+    const needObjects =
+      (showObstacles || showResources || showRelics) &&
+      (!realisticObjectsCanvasRef.current || realisticObjectsKeyRef.current !== objectsKey);
+    if (!needTerrain && !needObjects) return;
+
+    let cancelled = false;
+    const terrainWidth = (sizeX + sizeY) * BASE_TERRAIN_SCALE * 0.5;
+    const terrainHeight = (sizeX + sizeY) * BASE_TERRAIN_SCALE * 0.25;
+
+    const pending: Partial<{
+      terrain: HTMLCanvasElement | null;
+      objects: HTMLCanvasElement | null;
+    }> = {};
+    const tasks: Promise<void>[] = [];
+    if (needTerrain) {
+      tasks.push(
+        renderRealisticTerrain(tiles, sizeX, sizeY, terrainWidth, terrainHeight, () => cancelled)
+          .then((canvas) => { pending.terrain = canvas; })
+          .catch((err) => console.error("Failed to render realistic terrain:", err))
+      );
+    }
+    if (needObjects) {
+      tasks.push(
+        renderRealisticObjects({
+          replay,
+          mapResources,
+          tiles,
+          sizeX,
+          sizeY,
+          terrainScale: BASE_TERRAIN_SCALE,
+          cliffFacets,
+          showObstacles,
+          showResources,
+          showRelics,
+          isCancelled: () => cancelled,
+        })
+          .then((canvas) => { pending.objects = canvas; })
+          .catch((err) => console.error("Failed to render realistic objects:", err))
+      );
+    }
+
+    // Commit realistic terrain and unified depth-sorted objects together in a single frame.
+    void Promise.all(tasks).then(() => {
+      if (cancelled) return;
+      let changed = false;
+      if (pending.terrain) { realisticTerrainCanvasRef.current = pending.terrain; changed = true; }
+      if (needObjects) {
+        realisticObjectsCanvasRef.current = pending.objects ?? null;
+        realisticObjectsKeyRef.current = objectsKey;
+        changed = true;
+      }
+      if (changed) setRealisticTerrainVersion((v) => v + 1);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [realisticMode, replay, mapInfo, mapResources, cliffFacets, showObstacles, showResources, showRelics]);
 
   // Handle Escape key to exit fullscreen
   useEffect(() => {
@@ -991,16 +1078,17 @@ export function Minimap({
       return { x: isoX, y: isoY };
     };
 
-    const terrainWidth = (sizeX! + sizeY!) * BASE_TERRAIN_SCALE * 0.5;
-    const terrainHeight = (sizeX! + sizeY!) * BASE_TERRAIN_SCALE * 0.25;
-    const offOriginX = sizeX! * BASE_TERRAIN_SCALE * 0.5;
+    const offScale = Math.min(BASE_TERRAIN_SCALE, 4096 / Math.max(1, (sizeX! + sizeY!) * 0.5));
+    const terrainWidth = Math.max(1, Math.round((sizeX! + sizeY!) * offScale * 0.5));
+    const terrainHeight = Math.max(1, Math.round((sizeX! + sizeY!) * offScale * 0.25));
+    const offOriginX = sizeX! * offScale * 0.5;
     const offOriginY = 0;
 
     const toOffscreen = (x: number, y: number) => {
       const rx = y;
       const ry = sizeX! - x;
-      const isoX = (rx - ry) * BASE_TERRAIN_SCALE * 0.5 + offOriginX;
-      const isoY = (rx + ry) * BASE_TERRAIN_SCALE * 0.25 + offOriginY;
+      const isoX = (rx - ry) * offScale * 0.5 + offOriginX;
+      const isoY = (rx + ry) * offScale * 0.25 + offOriginY;
       return { x: isoX, y: isoY };
     };
 
@@ -1373,15 +1461,16 @@ export function Minimap({
 
     const drawCachedCanvas = (
       cachedCanvas: HTMLCanvasElement | null,
-      visible: boolean
+      visible: boolean,
+      logicalWidth?: number,
+      logicalHeight?: number
     ) => {
       if (!visible || !cachedCanvas || !sizeX || !sizeY) return;
       try {
-        const offOriginX = sizeX * BASE_TERRAIN_SCALE * 0.5;
-        const dx = isoOriginX - (offOriginX * isoScale / BASE_TERRAIN_SCALE);
+        const dx = isoOriginX - (offOriginX * isoScale / offScale);
         const dy = isoOriginY;
-        const dw = cachedCanvas.width * isoScale / BASE_TERRAIN_SCALE;
-        const dh = cachedCanvas.height * isoScale / BASE_TERRAIN_SCALE;
+        const dw = (logicalWidth ?? cachedCanvas.width) * isoScale / offScale;
+        const dh = (logicalHeight ?? cachedCanvas.height) * isoScale / offScale;
 
         context.drawImage(cachedCanvas, dx, dy, dw, dh);
       } catch (e) {
@@ -1389,10 +1478,27 @@ export function Minimap({
       }
     };
 
-    drawCachedCanvas(terrainCanvasRef.current, showTerrain);
-    drawCachedCanvas(obstacleCanvasRef.current, showObstacles);
-    drawCachedCanvas(resourceCanvasRef.current, showResources);
-    drawCachedCanvas(relicCanvasRef.current, showRelics);
+    if (realisticMode && realisticTerrainCanvasRef.current) {
+      drawCachedCanvas(realisticTerrainCanvasRef.current, showTerrain, terrainWidth, terrainHeight);
+    } else {
+      drawCachedCanvas(terrainCanvasRef.current, showTerrain);
+    }
+    if (realisticMode && realisticObjectsCanvasRef.current) {
+      drawCachedCanvas(
+        realisticObjectsCanvasRef.current,
+        showObstacles || showResources || showRelics,
+        terrainWidth,
+        terrainHeight
+      );
+    } else if (!realisticMode) {
+      drawCachedCanvas(obstacleCanvasRef.current, showObstacles);
+      drawCachedCanvas(resourceCanvasRef.current, showResources);
+      drawCachedCanvas(relicCanvasRef.current, showRelics);
+    } else {
+      drawCachedCanvas(obstacleCanvasRef.current, showObstacles);
+      drawCachedCanvas(resourceCanvasRef.current, showResources);
+      drawCachedCanvas(relicCanvasRef.current, showRelics);
+    }
 
     const townCenterPath = new Path2D(
       "M35,80 V50 H10 V80 H25 V68 H35 V80 H65 V68 H75 V80 H90 V50 H65 V38 L50,23 L35,38 V50"
@@ -1967,8 +2073,11 @@ export function Minimap({
     showResources,
     showRelics,
     showTerrain,
+    realisticMode,
+    realisticTerrainVersion,
     showObstacles,
     mapCliffs,
+  cliffFacets,
     showGatherpoints,
     showFlares,
     moveEvents,
