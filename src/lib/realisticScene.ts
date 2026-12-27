@@ -203,7 +203,7 @@ let cliffManifestPromise: Promise<CliffManifest | null> | null = null;
 const cliffSheetCache = new Map<CliffBiome, Promise<HTMLImageElement | null>>();
 let obstacleManifestPromise: Promise<{ scale: number; manifest: Record<string, SpriteMeta> } | null> | null = null;
 const obstacleImageCache = new Map<string, Promise<HTMLImageElement | null>>();
-let resourceSpritesPromise: Promise<Record<ResourceKey, SpriteMeta & { img: HTMLImageElement }> | null> | null = null;
+let resourceSpritesPromise: Promise<Partial<Record<ResourceKey, SpriteMeta & { img: HTMLImageElement }>> | null> | null = null;
 let treeManifestPromise: Promise<{ scale: number; groups: Record<string, TreeFileMeta[]> } | null> | null = null;
 const treeImageCache = new Map<string, Promise<HTMLImageElement | null>>();
 
@@ -261,7 +261,7 @@ function loadObstacleImage(key: string): Promise<HTMLImageElement | null> {
   return p;
 }
 
-function loadResourceSprites() {
+function loadResourceSprites(): Promise<Partial<Record<ResourceKey, SpriteMeta & { img: HTMLImageElement }>> | null> {
   if (resourceSpritesPromise) return resourceSpritesPromise;
   resourceSpritesPromise = (async () => {
     try {
@@ -276,10 +276,9 @@ function loadResourceSprites() {
           return img ? ([key, { ...meta, img }] as const) : null;
         })
       );
-      const loaded = {} as Record<ResourceKey, SpriteMeta & { img: HTMLImageElement }>;
+      const loaded: Partial<Record<ResourceKey, SpriteMeta & { img: HTMLImageElement }>> = {};
       for (const e of entries) {
-        if (!e) return null;
-        loaded[e[0]] = e[1];
+        if (e) loaded[e[0]] = e[1];
       }
       return loaded;
     } catch {
@@ -409,8 +408,8 @@ export async function renderRealisticObjects(opts: {
   const instances = getInitialInstances(replay);
 
   type DrawItem =
-    | { kind: "cliff"; x: number; y: number; sx: number; sy: number; depth: number; objectId: number; biome: CliffBiome }
-    | { kind: "obstacle"; x: number; y: number; sx: number; sy: number; depth: number; key: string }
+    | { kind: "cliff"; x: number; y: number; sx: number; sy: number; depth: number; objectId: number; typeId: number; biome: CliffBiome }
+    | { kind: "obstacle"; x: number; y: number; sx: number; sy: number; depth: number; typeId: number; key: string }
     | { kind: "fallback"; x: number; y: number; sx: number; sy: number; depth: number; w: number; h: number }
     | { kind: "tree"; x: number; y: number; sx: number; sy: number; depth: number; species: string; seed: number }
     | { kind: "resource"; x: number; y: number; sx: number; sy: number; depth: number; key: ResourceKey; scaleMul: number };
@@ -461,6 +460,7 @@ export async function renderRealisticObjects(opts: {
         sy: p.y,
         depth: p.y,
         objectId: typeof obj.object_id === "number" ? obj.object_id : 0,
+        typeId: tid,
         biome: pickCliffBiome(tid, obj.x, obj.y, tiles, sizeX, sizeY),
       });
     } else if (OBSTACLE_ID_TO_KEY[tid]) {
@@ -472,6 +472,7 @@ export async function renderRealisticObjects(opts: {
         sx: p.x,
         sy: p.y,
         depth: p.y,
+        typeId: tid,
         key: OBSTACLE_ID_TO_KEY[tid],
       });
     } else if (entity?.class === 1) {
@@ -590,14 +591,52 @@ export async function renderRealisticObjects(opts: {
   const obsScale = effScale / (X1_TILE_WIDTH * (obstacleManifest?.scale ?? 0.75));
   const treeScale = (effScale / (X1_TILE_WIDTH * (treeManifest?.scale ?? 0.75))) * 0.92;
 
+  const drawTileBlock = (cx: number, cy: number, w: number, h: number, fill: string, stroke?: string) => {
+    const startX = Math.floor(cx - w / 2);
+    const startY = Math.floor(cy - h / 2);
+    const p1 = toOffscreen(startX, startY);
+    const p2 = toOffscreen(startX + w, startY);
+    const p3 = toOffscreen(startX + w, startY + h);
+    const p4 = toOffscreen(startX, startY + h);
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.lineTo(p3.x, p3.y);
+    ctx.lineTo(p4.x, p4.y);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = Math.max(0.75, effScale * 0.05);
+      ctx.stroke();
+    }
+  };
+
+  const drawFallbackObstacle = (x: number, y: number, typeId: number) => {
+    const fp = getBuildingFootprint(typeId);
+    if (fp.w > 0 && fp.h > 0) drawTileBlock(x, y, fp.w, fp.h, "#713600", "#4d2500");
+  };
+
+  const RESOURCE_FALLBACK_COLORS: Record<ResourceKey, string> = {
+    gold: "#ffd700",
+    stone: "#91a1ad",
+    forage: "#34d399",
+    forage_fruit: "#34d399",
+    forage_papaya: "#34d399",
+    forage_pineapple: "#34d399",
+    relic: "#ffffff",
+  };
+
   for (const item of items) {
     if (item.kind === "cliff") {
-      if (!cliffManifest) continue;
       const sheet = cliffSheets.get(item.biome) ?? cliffSheets.get("default");
-      const frames = cliffManifest[item.biome] ?? cliffManifest.default;
-      if (!sheet || !frames) continue;
-      const fr = frames[(cliffFacets?.[item.objectId] ?? 0) % frames.length];
-      if (!fr) continue;
+      const frames = cliffManifest?.[item.biome] ?? cliffManifest?.default;
+      const fr = frames?.[(cliffFacets?.[item.objectId] ?? 0) % frames.length];
+      if (!sheet || !fr) {
+        drawFallbackObstacle(item.x, item.y, item.typeId);
+        continue;
+      }
       ctx.drawImage(
         sheet,
         fr.x, fr.y, fr.w, fr.h,
@@ -606,10 +645,13 @@ export async function renderRealisticObjects(opts: {
         fr.w * cliffScale,
         fr.h * cliffScale
       );
-    } else if (item.kind === "obstacle" && obstacleManifest) {
-      const fr = obstacleManifest.manifest[item.key];
+    } else if (item.kind === "obstacle") {
+      const fr = obstacleManifest?.manifest[item.key];
       const img = obsImages.get(item.key);
-      if (!fr || !img) continue;
+      if (!fr || !img) {
+        drawFallbackObstacle(item.x, item.y, item.typeId);
+        continue;
+      }
       ctx.drawImage(
         img,
         item.sx - fr.anchorX * obsScale,
@@ -618,29 +660,15 @@ export async function renderRealisticObjects(opts: {
         fr.h * obsScale
       );
     } else if (item.kind === "fallback") {
-      const startX = Math.floor(item.x - item.w / 2);
-      const startY = Math.floor(item.y - item.h / 2);
-      const p1 = toOffscreen(startX, startY);
-      const p2 = toOffscreen(startX + item.w, startY);
-      const p3 = toOffscreen(startX + item.w, startY + item.h);
-      const p4 = toOffscreen(startX, startY + item.h);
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.lineTo(p3.x, p3.y);
-      ctx.lineTo(p4.x, p4.y);
-      ctx.closePath();
-      ctx.fillStyle = "#713600";
-      ctx.fill();
-      ctx.strokeStyle = "#4d2500";
-      ctx.lineWidth = Math.max(0.75, effScale * 0.05);
-      ctx.stroke();
-    } else if (item.kind === "tree" && treeManifest) {
-      const group = treeManifest.groups[item.species] ?? treeManifest.groups.tree_oak;
-      if (!group || group.length === 0) continue;
-      const fr = group[item.seed % group.length];
+      drawTileBlock(item.x, item.y, item.w, item.h, "#713600", "#4d2500");
+    } else if (item.kind === "tree") {
+      const group = treeManifest?.groups[item.species] ?? treeManifest?.groups.tree_oak;
+      const fr = group && group.length > 0 ? group[item.seed % group.length] : undefined;
       const img = fr && treeImages.get(fr.file);
-      if (!fr || !img) continue;
+      if (!fr || !img) {
+        drawTileBlock(item.x + 0.5, item.y + 0.5, 1, 1, "#195e2b");
+        continue;
+      }
       ctx.drawImage(
         img,
         item.sx - fr.anchorX * treeScale,
@@ -648,8 +676,12 @@ export async function renderRealisticObjects(opts: {
         fr.w * treeScale,
         fr.h * treeScale
       );
-    } else if (item.kind === "resource" && resourceSprites) {
-      const sp = resourceSprites[item.key];
+    } else if (item.kind === "resource") {
+      const sp = resourceSprites?.[item.key];
+      if (!sp) {
+        drawTileBlock(item.x + 0.5, item.y + 0.5, 1, 1, RESOURCE_FALLBACK_COLORS[item.key]);
+        continue;
+      }
       const s = cliffScale * item.scaleMul;
       ctx.drawImage(sp.img, item.sx - sp.anchorX * s, item.sy - sp.anchorY * s, sp.w * s, sp.h * s);
     }
