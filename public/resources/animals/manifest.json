@@ -1,0 +1,404 @@
+{
+  "herd_argali": {
+    "w": 32,
+    "h": 27,
+    "anchorX": 11,
+    "anchorY": 24
+  },
+  "herd_buffalo": {
+    "w": 68,
+    "h": 43,
+    "anchorX": 29,
+    "anchorY": 39
+  },
+  "herd_capybara": {
+    "w": 36,
+    "h": 23,
+    "anchorX": 15,
+    "anchorY": 19
+  },
+  "herd_chicken_black": {
+    "w": 19,
+    "h": 21,
+    "anchorX": 9,
+    "anchorY": 18
+  },
+  "herd_chicken_brown": {
+    "w": 19,
+    "h": 21,
+    "anchorX": 9,
+    "anchorY": 18
+  },
+  "herd_chicken_white": {
+    "w": 19,
+    "h": 21,
+    "anchorX": 9,
+    "anchorY": 18
+  },
+  "herd_cow_bw": {
+    "w": 60,
+    "h": 37,
+    "anchorX": 23,
+    "anchorY": 34
+  },
+  "herd_cow_black": {
+    "w": 60,
+    "h": 37,
+    "anchorX": 23,
+    "anchorY": 34
+  },
+  "herd_cow_brownw": {
+    "w": 60,
+    "h": 37,
+    "anchorX": 23,
+    "anchorY": 34
+  },
+  "herd_cow_brown": {
+    "w": 60,
+    "h": 37,
+    "anchorX": 23,
+    "anchorY": 34
+  },
+  "herd_goat": {
+    "w": 41,
+    "h": 30,
+    "anchorX": 15,
+    "anchorY": 28
+  },
+  "herd_goose": {
+    "w": 33,
+    "h": 27,
+    "anchorX": 16,
+    "anchorY": 25
+  },
+  "herd_llama": {
+    "w": 44,
+    "h": 39,
+    "anchorX": 17,
+    "anchorY": 37
+  },
+  "herd_llama_white": {
+    "w": 44,
+    "h": 39,
+    "anchorX": 17,
+    "anchorY": 37
+  },
+  "herd_pig": {
+    "w": 38,
+    "h": 21,
+    "anchorX": 14,
+    "anchorY": 18
+  },
+  "herd_sheep": {
+    "w": 36,
+    "h": 22,
+    "anchorX": 14,
+    "anchorY": 20
+  },
+  "herd_turkey": {
+    "w": 40,
+    "h": 25,
+    "anchorX": 28,
+    "anchorY": 21
+  },
+  "hunt_boar": {
+    "w": 54,
+    "h": 30,
+    "anchorX": 25,
+    "anchorY": 26
+  },
+  "hunt_chicken_a": {
+    "w": 19,
+    "h": 21,
+    "anchorX": 9,
+    "anchorY": 18
+  },
+  "hunt_chicken_b": {
+    "w": 19,
+    "h": 21,
+    "anchorX": 9,
+    "anchorY": 18
+  },
+  "hunt_chicken_c": {
+    "w": 19,
+    "h": 21,
+    "anchorX": 9,
+    "anchorY": 18
+  },
+  "hunt_deer": {
+    "w": 32,
+    "h": 34,
+    "anchorX": 10,
+    "anchorY": 32
+  },
+  "hunt_elephant": {
+    "w": 105,
+    "h": 70,
+    "anchorX": 40,
+    "anchorY": 62
+  },
+  "hunt_elk": {
+    "w": 60,
+    "h": 63,
+    "anchorX": 23,
+    "anchorY": 59
+  },
+  "hunt_fox_arctic": {
+    "w": 48,
+    "h": 23,
+    "anchorX": 28,
+    "anchorY": 19
+  },
+  "hunt_fox_red": {
+    "w": 48,
+    "h": 23,
+    "anchorX": 28,
+    "anchorY": 19
+  },
+  "hunt_gazelle": {
+    "w": 39,
+    "h": 42,
+    "anchorX": 14,
+    "anchorY": 39
+  },
+  "hunt_guanaco": {
+    "w": 41,
+    "h": 39,
+    "anchorX": 17,
+    "anchorY": 37
+  },
+  "hunt_hare_arctic": {
+    "w": 22,
+    "h": 27,
+    "anchorX": 12,
+    "anchorY": 24
+  },
+  "hunt_hare_brown": {
+    "w": 22,
+    "h": 27,
+    "anchorX": 12,
+    "anchorY": 24
+  },
+  "hunt_hare_grey": {
+    "w": 22,
+    "h": 27,
+    "anchorX": 12,
+    "anchorY": 24
+  },
+  "hunt_ibex": {
+    "w": 44,
+    "h": 39,
+    "anchorX": 16,
+    "anchorY": 36
+  },
+  "hunt_javelina": {
+    "w": 47,
+    "h": 27,
+    "anchorX": 16,
+    "anchorY": 24
+  },
+  "hunt_mouflon": {
+    "w": 34,
+    "h": 28,
+    "anchorX": 13,
+    "anchorY": 26
+  },
+  "hunt_ostrich": {
+    "w": 45,
+    "h": 40,
+    "anchorX": 28,
+    "anchorY": 37
+  },
+  "hunt_peacock": {
+    "w": 38,
+    "h": 26,
+    "anchorX": 27,
+    "anchorY": 23
+  },
+  "hunt_pheasant": {
+    "w": 34,
+    "h": 23,
+    "anchorX": 25,
+    "anchorY": 21
+  },
+  "hunt_rhea": {
+    "w": 37,
+    "h": 33,
+    "anchorX": 23,
+    "anchorY": 30
+  },
+  "hunt_rhino": {
+    "w": 83,
+    "h": 39,
+    "anchorX": 39,
+    "anchorY": 34
+  },
+  "hunt_seal": {
+    "w": 47,
+    "h": 30,
+    "anchorX": 32,
+    "anchorY": 22
+  },
+  "hunt_tapir": {
+    "w": 62,
+    "h": 34,
+    "anchorX": 23,
+    "anchorY": 30
+  },
+  "hunt_walrus": {
+    "w": 71,
+    "h": 44,
+    "anchorX": 34,
+    "anchorY": 32
+  },
+  "hunt_zebra": {
+    "w": 60,
+    "h": 43,
+    "anchorX": 23,
+    "anchorY": 39
+  },
+  "pred_arabian_wolf": {
+    "w": 52,
+    "h": 30,
+    "anchorX": 26,
+    "anchorY": 26
+  },
+  "pred_bear_black": {
+    "w": 54,
+    "h": 34,
+    "anchorX": 28,
+    "anchorY": 29
+  },
+  "pred_bear": {
+    "w": 54,
+    "h": 34,
+    "anchorX": 28,
+    "anchorY": 29
+  },
+  "pred_bear_polar": {
+    "w": 54,
+    "h": 34,
+    "anchorX": 28,
+    "anchorY": 29
+  },
+  "pred_panther": {
+    "w": 68,
+    "h": 25,
+    "anchorX": 41,
+    "anchorY": 21
+  },
+  "pred_caiman": {
+    "w": 72,
+    "h": 17,
+    "anchorX": 40,
+    "anchorY": 10
+  },
+  "pred_crocodile": {
+    "w": 86,
+    "h": 20,
+    "anchorX": 52,
+    "anchorY": 13
+  },
+  "pred_jaguar": {
+    "w": 68,
+    "h": 25,
+    "anchorX": 41,
+    "anchorY": 21
+  },
+  "pred_komodo": {
+    "w": 100,
+    "h": 28,
+    "anchorX": 69,
+    "anchorY": 21
+  },
+  "pred_lion": {
+    "w": 62,
+    "h": 33,
+    "anchorX": 29,
+    "anchorY": 29
+  },
+  "pred_lynx": {
+    "w": 43,
+    "h": 27,
+    "anchorX": 21,
+    "anchorY": 23
+  },
+  "pred_snake": {
+    "w": 54,
+    "h": 17,
+    "anchorX": 27,
+    "anchorY": 8
+  },
+  "pred_snowleopard": {
+    "w": 69,
+    "h": 28,
+    "anchorX": 43,
+    "anchorY": 24
+  },
+  "pred_tiger": {
+    "w": 57,
+    "h": 27,
+    "anchorX": 29,
+    "anchorY": 23
+  },
+  "pred_wolf_arctic": {
+    "w": 53,
+    "h": 30,
+    "anchorX": 27,
+    "anchorY": 26
+  },
+  "pred_wolf": {
+    "w": 54,
+    "h": 32,
+    "anchorX": 27,
+    "anchorY": 27
+  },
+  "fish_boxturtles": {
+    "w": 42,
+    "h": 27,
+    "anchorX": 23,
+    "anchorY": 14
+  },
+  "fish_dorado": {
+    "w": 60,
+    "h": 65,
+    "anchorX": 23,
+    "anchorY": 28
+  },
+  "fish_marlin": {
+    "w": 8,
+    "h": 8,
+    "anchorX": 36,
+    "anchorY": -2
+  },
+  "fish_perch": {
+    "w": 86,
+    "h": 65,
+    "anchorX": 51,
+    "anchorY": -7
+  },
+  "fish_salmon": {
+    "w": 54,
+    "h": 52,
+    "anchorX": 33,
+    "anchorY": 15
+  },
+  "fish_shore": {
+    "w": 66,
+    "h": 25,
+    "anchorX": 44,
+    "anchorY": 12
+  },
+  "fish_snapper": {
+    "w": 70,
+    "h": 58,
+    "anchorX": 51,
+    "anchorY": 26
+  },
+  "fish_tuna": {
+    "w": 102,
+    "h": 44,
+    "anchorX": 55,
+    "anchorY": 10
+  }
+}

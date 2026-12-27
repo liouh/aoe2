@@ -624,7 +624,110 @@ for (const [key, fname] of Object.entries(obsSpecs)) {
 fs.writeFileSync(path.join(OBS_OUT, "manifest.json"), JSON.stringify(obsManifest, null, 2));
 console.log(`Obstacles: ${obsCount} individual WebPs (${(obsBytes / 1024 / 1024).toFixed(2)} MB)`);
 
-// ── 6. Emit per-file SHA-256 content hashes for automatic cache busting ─────
+// ── 6. Animals & fish (1 idle frame per species, 1× WebP q90) ───────────────
+const ANIMALS_OUT = path.join(RES_OUT, "animals");
+fs.mkdirSync(ANIMALS_OUT, { recursive: true });
+clearOldPngs(ANIMALS_OUT);
+
+const animalSpecs = {
+  // Herdables
+  herd_argali: "a_herd_argali_idleA_x1.sld",
+  herd_buffalo: "a_herd_buffalo_idleA_x1.sld",
+  herd_capybara: "a_herd_capybara_idleA_x1.sld",
+  herd_chicken_black: "a_herd_chicken_black_idleA_x1.sld",
+  herd_chicken_brown: "a_herd_chicken_brown_idleA_x1.sld",
+  herd_chicken_white: "a_herd_chicken_white_idleA_x1.sld",
+  herd_cow_bw: "a_herd_cow_blackandwhite_idleA_x1.sld",
+  herd_cow_black: "a_herd_cow_black_idleA_x1.sld",
+  herd_cow_brownw: "a_herd_cow_brownandwhite_idleA_x1.sld",
+  herd_cow_brown: "a_herd_cow_brown_idleA_x1.sld",
+  herd_goat: "a_herd_goat_idleA_x1.sld",
+  herd_goose: "a_herd_goose_idleA_x1.sld",
+  herd_llama: "a_herd_llama_idleA_x1.sld",
+  herd_llama_white: "a_herd_llama_white_idleA_x1.sld",
+  herd_pig: "a_herd_pig_idleA_x1.sld",
+  herd_sheep: "a_herd_sheep_idleA_x1.sld",
+  herd_turkey: "a_herd_turkey_idleA_x1.sld",
+  // Huntables
+  hunt_boar: "a_hunt_boar_idleA_x1.sld",
+  hunt_chicken_a: "a_hunt_chicken_A_idleA_x1.sld",
+  hunt_chicken_b: "a_hunt_chicken_B_idleA_x1.sld",
+  hunt_chicken_c: "a_hunt_chicken_C_idleA_x1.sld",
+  hunt_deer: "a_hunt_deer_idleA_x1.sld",
+  hunt_elephant: "a_hunt_elephant_idleA_x1.sld",
+  hunt_elk: "a_hunt_elk_idleA_x1.sld",
+  hunt_fox_arctic: "a_hunt_fox_arctic_idleA_x1.sld",
+  hunt_fox_red: "a_hunt_fox_red_idleA_x1.sld",
+  hunt_gazelle: "a_hunt_gazelle_idleA_x1.sld",
+  hunt_guanaco: "a_hunt_guanaco_idleA_x1.sld",
+  hunt_hare_arctic: "a_hunt_hare_arctic_idleA_x1.sld",
+  hunt_hare_brown: "a_hunt_hare_brown_idleA_x1.sld",
+  hunt_hare_grey: "a_hunt_hare_grey_idleA_x1.sld",
+  hunt_ibex: "a_hunt_ibex_idleA_x1.sld",
+  hunt_javelina: "a_hunt_javelina_idleA_x1.sld",
+  hunt_mouflon: "a_hunt_mouflon_idleA_x1.sld",
+  hunt_ostrich: "a_hunt_ostrich_idleA_x1.sld",
+  hunt_peacock: "a_hunt_peacock_idleA_x1.sld",
+  hunt_pheasant: "a_hunt_pheasant_idleA_x1.sld",
+  hunt_rhea: "a_hunt_rhea_idleA_x1.sld",
+  hunt_rhino: "a_hunt_rhino_idleA_x1.sld",
+  hunt_seal: "a_hunt_seal_idleA_x1.sld",
+  hunt_tapir: "a_hunt_tapir_idleA_x1.sld",
+  hunt_walrus: "a_hunt_walrus_idleA_x1.sld",
+  hunt_zebra: "a_hunt_zebra_idleA_x1.sld",
+  // Predators
+  pred_arabian_wolf: "a_pred_arabian_wolf_idleA_x1.sld",
+  pred_bear_black: "a_pred_bear_black_idleA_x1.sld",
+  pred_bear: "a_pred_bear_idleA_x1.sld",
+  pred_bear_polar: "a_pred_bear_polar_idleA_x1.sld",
+  pred_panther: "a_pred_black_panther_idleA_x1.sld",
+  pred_caiman: "a_pred_caiman_idleA_x1.sld",
+  pred_crocodile: "a_pred_crocodile_idleA_x1.sld",
+  pred_jaguar: "a_pred_jaguar_idleA_x1.sld",
+  pred_komodo: "a_pred_komodo_idleA_x1.sld",
+  pred_lion: "a_pred_lion_idleA_x1.sld",
+  pred_lynx: "a_pred_lynx_idleA_x1.sld",
+  pred_snake: "a_pred_snake_ground_idleA_x1.sld",
+  pred_snowleopard: "a_pred_snowleopard_idleA_x1.sld",
+  pred_tiger: "a_pred_tiger_idleA_x1.sld",
+  pred_wolf_arctic: "a_pred_wolf_arctic_idleA_x1.sld",
+  pred_wolf: "a_pred_wolf_idleA_x1.sld",
+  // Fish (use underwater silhouette sprites — surface splash frame 0 is only 1-6px!)
+  fish_boxturtles: "a_fish_boxturtles_underwater_x1.sld",
+  fish_dorado: "a_fish_dorado_underwater_x1.sld",
+  fish_marlin: "a_fish_marlin1_underwater_x1.sld",
+  fish_perch: "a_fish_perch_underwater_x1.sld",
+  fish_salmon: "a_fish_salmon_underwater_x1.sld",
+  fish_shore: "a_fish_shore_underwater_x1.sld",
+  fish_snapper: "a_fish_snapper_underwater_x1.sld",
+  fish_tuna: "a_fish_tuna_underwater_x1.sld",
+};
+
+const animalManifest = {};
+let aCount = 0;
+let aBytes = 0;
+for (const [key, fname] of Object.entries(animalSpecs)) {
+  const full = path.join(GFX_SRC, fname);
+  if (!fs.existsSync(full)) {
+    console.warn(`  [animal] missing ${fname}`);
+    continue;
+  }
+  const decoded = decodeSLD(full, 1, 1);
+  if (!decoded.length) {
+    console.warn(`  [animal] skipping empty frame ${fname}`);
+    continue;
+  }
+  const fr = decoded[0];
+  const webp = await encodeWebP(fr.rgba, fr.w, fr.h, 90);
+  fs.writeFileSync(path.join(ANIMALS_OUT, `${key}.webp`), webp);
+  animalManifest[key] = { w: fr.w, h: fr.h, anchorX: fr.anchorX, anchorY: fr.anchorY };
+  aCount++;
+  aBytes += webp.length;
+}
+fs.writeFileSync(path.join(ANIMALS_OUT, "manifest.json"), JSON.stringify(animalManifest, null, 2));
+console.log(`Animals: ${aCount} individual WebPs (${(aBytes / 1024).toFixed(0)} KB)`);
+
+// ── 7. Emit per-file SHA-256 content hashes for automatic cache busting ─────
 const hashes = {};
 function hashDir(absDir, urlPrefix) {
   for (const ent of fs.readdirSync(absDir, { withFileTypes: true })) {

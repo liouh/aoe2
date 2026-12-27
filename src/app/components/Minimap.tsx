@@ -7,10 +7,12 @@ import { Toggle } from "./Toggle";
 import { getTerrainColor } from "@/lib/terrainMappings";
 import { renderRealisticTerrain } from "@/lib/realisticTerrain";
 import { renderRealisticObjects } from "@/lib/realisticScene";
+import { ANIMAL_CLASSIC_COLORS, getAnimalInfo } from "@/lib/animalMappings";
 import {
   getBuildingFootprint,
   isFarmId,
   getBuildingName,
+  getEntityName,
 } from "@/lib/entityMappings";
 import { getBuildingIcon } from "@/lib/buildingIcons";
 import { DEBUG } from "@/lib/debug";
@@ -85,7 +87,7 @@ const MINIMAP_RESOURCE_COLORS = {
 const MINIMAP_RESOURCE_HIGHLIGHT_PERCENT = 15;
 const MINIMAP_RESOURCE_SHADOW_PERCENT = -30;
 
-const DEFAULT_LAYERS = ["terrain", "obstacles", "resources", "relics", "landmark_icons", "kings", "footprints", "farms", "icons", "gatherpoints", "flares", "moves"];
+const DEFAULT_LAYERS = ["terrain", "obstacles", "resources", "relics", "animals", "landmark_icons", "kings", "footprints", "farms", "icons", "gatherpoints", "flares", "moves"];
 
 const VIEW_OPTIONS = [
   {
@@ -106,7 +108,7 @@ const VIEW_OPTIONS = [
   {
     id: "map",
     label: "Map only view",
-    layers: ["terrain", "obstacles", "resources", "relics"],
+    layers: ["terrain", "obstacles", "resources", "relics", "animals"],
   },
   {
     id: "zen",
@@ -200,8 +202,9 @@ export function Minimap({
   const [hoveredEntity, setHoveredEntity] = useState<{
     name: string;
     playerId?: number;
-    type: "unit" | "building";
+    type: "unit" | "building" | "animal";
     anchorKey?: string;
+    color?: string;
   } | null>(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -216,6 +219,7 @@ export function Minimap({
   const obstacleCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const resourceCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const relicCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const animalCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const readyReplayRef = useRef<any>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const isDraggingRef = useRef(false);
@@ -275,11 +279,43 @@ export function Minimap({
 
   const hasKings = kingTracks.length > 0;
 
+  const animalEntries = useMemo(() => {
+    const zheader = replay?.zheader ?? replay?.chapters?.[0]?.zheader;
+    const initMap = zheader?.initial;
+    const initObjs =
+      typeof initMap?.get === "function"
+        ? initMap.get("initial_object_instances")
+        : initMap?.initial_object_instances;
+    if (!Array.isArray(initObjs)) return [];
+    const list: Array<{ x: number; y: number; name: string; color: string; group: string }> = [];
+    for (const obj of initObjs) {
+      if (obj?.player_id !== 0) continue;
+      if (typeof obj.x !== "number" || typeof obj.y !== "number") continue;
+      const info = getAnimalInfo(obj.object_type_id);
+      if (!info) continue;
+      const rawName = getEntityName(obj.object_type_id) ?? info.group;
+      const groupLabel =
+        info.group === "herdable" ? "Herdable"
+        : info.group === "huntable" ? "Huntable"
+        : info.group === "predator" ? "Predator"
+        : "Fish";
+      list.push({
+        x: obj.x,
+        y: obj.y,
+        name: rawName,
+        color: ANIMAL_CLASSIC_COLORS[info.group],
+        group: groupLabel,
+      });
+    }
+    return list;
+  }, [replay]);
+
   const minimapViewOptions: SelectOption<string>[] = useMemo(() => {
     const opts: SelectOption<string>[] = [
       { id: "terrain", label: "Terrain" },
       { id: "obstacles", label: "Obstacles" },
       { id: "resources", label: "Resources" },
+      { id: "animals", label: "Animals" },
       { id: "relics", label: "Relics" },
       { id: "landmark_icons", label: "TC + castle markers" },
     ];
@@ -418,6 +454,7 @@ export function Minimap({
   const showGatherpoints = minimapViewFilters.includes("gatherpoints");
   const showResources = minimapViewFilters.includes("resources");
   const showRelics = minimapViewFilters.includes("relics");
+  const showAnimals = minimapViewFilters.includes("animals");
   const showTerrain = minimapViewFilters.includes("terrain");
   const showObstacles = minimapViewFilters.includes("obstacles");
   const showFlares = minimapViewFilters.includes("flares");
@@ -487,10 +524,34 @@ export function Minimap({
         anchorKey,
       });
       setTooltipPos({ x: clientX, y: clientY });
-    } else {
-      setHoveredEntity(null);
+      return;
     }
-  }, [showFarms, showBuildingOutlines, showKings]);
+
+    if (showAnimals && animalEntries.length > 0) {
+      const hitRadius = Math.max(0.85, 8 / isoScale);
+      let closest: (typeof animalEntries)[number] | null = null;
+      let closestDist = hitRadius;
+      for (const a of animalEntries) {
+        const d = Math.hypot(gameX - a.x, gameY - a.y);
+        if (d < closestDist) {
+          closestDist = d;
+          closest = a;
+        }
+      }
+      if (closest) {
+        setHoveredEntity({
+          name: closest.name,
+          playerId: 0,
+          type: "animal",
+          color: closest.color,
+        });
+        setTooltipPos({ x: clientX, y: clientY });
+        return;
+      }
+    }
+
+    setHoveredEntity(null);
+  }, [showFarms, showBuildingOutlines, showKings, showAnimals, animalEntries]);
 
   useEffect(() => {
     if (!hoveredEntity) return;
@@ -523,6 +584,7 @@ export function Minimap({
     obstacleCanvasRef.current = null;
     resourceCanvasRef.current = null;
     relicCanvasRef.current = null;
+    animalCanvasRef.current = null;
     readyReplayRef.current = null;
   }, [replay]);
 
@@ -535,9 +597,9 @@ export function Minimap({
     if (!sizeX || !sizeY || !tiles || tiles.length < sizeX * sizeY) return;
 
     const needTerrain = !realisticTerrainCanvasRef.current;
-    const objectsKey = `${showObstacles ? 1 : 0}${showResources ? 1 : 0}${showRelics ? 1 : 0}`;
+    const objectsKey = `${showObstacles ? 1 : 0}${showResources ? 1 : 0}${showRelics ? 1 : 0}${showAnimals ? 1 : 0}`;
     const needObjects =
-      (showObstacles || showResources || showRelics) &&
+      (showObstacles || showResources || showRelics || showAnimals) &&
       (!realisticObjectsCanvasRef.current || realisticObjectsKeyRef.current !== objectsKey);
     if (!needTerrain && !needObjects) return;
 
@@ -570,6 +632,7 @@ export function Minimap({
           showObstacles,
           showResources,
           showRelics,
+          showAnimals,
           isCancelled: () => cancelled,
         })
           .then((canvas) => { pending.objects = canvas; })
@@ -593,7 +656,7 @@ export function Minimap({
     return () => {
       cancelled = true;
     };
-  }, [realisticMode, replay, mapInfo, mapResources, cliffFacets, showObstacles, showResources, showRelics]);
+  }, [realisticMode, replay, mapInfo, mapResources, cliffFacets, showObstacles, showResources, showRelics, showAnimals]);
 
   // Handle Escape key to exit fullscreen
   useEffect(() => {
@@ -1446,6 +1509,33 @@ export function Minimap({
       relicCanvasRef.current = document.createElement("canvas");
       drawResourceLayer(relicCanvasRef.current, true);
     }
+    if (!animalCanvasRef.current) {
+      animalCanvasRef.current = document.createElement("canvas");
+      const ac = animalCanvasRef.current;
+      ac.width = terrainWidth;
+      ac.height = terrainHeight;
+      const actx = ac.getContext("2d");
+      const zheader = replay?.zheader ?? replay?.chapters?.[0]?.zheader;
+      const initMap = zheader?.initial;
+      const initObjs = typeof initMap?.get === "function" ? initMap.get("initial_object_instances") : initMap?.initial_object_instances;
+      if (actx && Array.isArray(initObjs)) {
+        for (const obj of initObjs) {
+          if (obj?.player_id !== 0) continue;
+          if (typeof obj.x !== "number" || typeof obj.y !== "number") continue;
+          const info = getAnimalInfo(obj.object_type_id);
+          if (!info) continue;
+          const pt = toOffscreen(obj.x, obj.y);
+          const radius = info.group === "fish" ? offScale * 0.24 : info.group === "predator" ? offScale * 0.26 : offScale * 0.28;
+          actx.beginPath();
+          actx.arc(pt.x, pt.y, Math.max(1.8, radius), 0, Math.PI * 2);
+          actx.fillStyle = ANIMAL_CLASSIC_COLORS[info.group];
+          actx.fill();
+          actx.strokeStyle = "rgba(0,0,0,0.65)";
+          actx.lineWidth = Math.max(0.75, offScale * 0.06);
+          actx.stroke();
+        }
+      }
+    }
 
     if (
       replay &&
@@ -1486,18 +1576,15 @@ export function Minimap({
     if (realisticMode && realisticObjectsCanvasRef.current) {
       drawCachedCanvas(
         realisticObjectsCanvasRef.current,
-        showObstacles || showResources || showRelics,
+        showObstacles || showResources || showRelics || showAnimals,
         terrainWidth,
         terrainHeight
       );
-    } else if (!realisticMode) {
-      drawCachedCanvas(obstacleCanvasRef.current, showObstacles);
-      drawCachedCanvas(resourceCanvasRef.current, showResources);
-      drawCachedCanvas(relicCanvasRef.current, showRelics);
     } else {
       drawCachedCanvas(obstacleCanvasRef.current, showObstacles);
       drawCachedCanvas(resourceCanvasRef.current, showResources);
       drawCachedCanvas(relicCanvasRef.current, showRelics);
+      drawCachedCanvas(animalCanvasRef.current, showAnimals);
     }
 
     const townCenterPath = new Path2D(
@@ -2072,6 +2159,7 @@ export function Minimap({
     showUnits,
     showResources,
     showRelics,
+    showAnimals,
     showTerrain,
     realisticMode,
     realisticTerrainVersion,
@@ -2433,10 +2521,10 @@ export function Minimap({
             }}
           >
             <div className="flex items-center gap-2">
-              {hoveredEntity.playerId !== undefined && (
+              {(hoveredEntity.color || hoveredEntity.playerId !== undefined) && (
                 <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ background: getPlayerColor(hoveredEntity.playerId) }}
+                  className="h-2 w-2 rounded-full border border-black/30"
+                  style={{ background: hoveredEntity.color ?? getPlayerColor(hoveredEntity.playerId) }}
                 ></span>
               )}
               <span className="font-bold text-[color:var(--foreground)]">{hoveredEntity.name}</span>

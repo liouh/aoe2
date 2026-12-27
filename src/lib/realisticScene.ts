@@ -2,6 +2,7 @@ import { getBuildingFootprint, getEntity, getEntityName } from "./entityMappings
 import type { MapResourceType } from "./replayProcessor";
 import { getTerrainTextureName } from "./terrainMappings";
 import { withAssetVersion } from "./realisticAssetHashes";
+import { ANIMAL_CLASSIC_COLORS, getAnimalInfo, type AnimalGroup } from "./animalMappings";
 
 interface SpriteMeta {
   w: number;
@@ -206,6 +207,8 @@ const obstacleImageCache = new Map<string, Promise<HTMLImageElement | null>>();
 let resourceSpritesPromise: Promise<Partial<Record<ResourceKey, SpriteMeta & { img: HTMLImageElement }>> | null> | null = null;
 let treeManifestPromise: Promise<{ scale: number; groups: Record<string, TreeFileMeta[]> } | null> | null = null;
 const treeImageCache = new Map<string, Promise<HTMLImageElement | null>>();
+let animalManifestPromise: Promise<Record<string, SpriteMeta> | null> | null = null;
+const animalImageCache = new Map<string, Promise<HTMLImageElement | null>>();
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -314,6 +317,22 @@ function loadTreeImage(file: string): Promise<HTMLImageElement | null> {
   return p;
 }
 
+function loadAnimalManifest(): Promise<Record<string, SpriteMeta> | null> {
+  if (animalManifestPromise) return animalManifestPromise;
+  animalManifestPromise = fetch(withAssetVersion("resources/animals/manifest.json"))
+    .then((r) => (r.ok ? (r.json() as Promise<Record<string, SpriteMeta>>) : null))
+    .catch(() => null);
+  return animalManifestPromise;
+}
+
+function loadAnimalImage(key: string): Promise<HTMLImageElement | null> {
+  const existing = animalImageCache.get(key);
+  if (existing) return existing;
+  const p = loadImage(`resources/animals/${key}.webp`);
+  animalImageCache.set(key, p);
+  return p;
+}
+
 function pickCliffBiome(
   typeId: number,
   x: number,
@@ -386,6 +405,7 @@ export async function renderRealisticObjects(opts: {
   showObstacles: boolean;
   showResources: boolean;
   showRelics: boolean;
+  showAnimals: boolean;
   isCancelled?: () => boolean;
 }): Promise<HTMLCanvasElement | null> {
   const {
@@ -399,11 +419,12 @@ export async function renderRealisticObjects(opts: {
     showObstacles,
     showResources,
     showRelics,
+    showAnimals,
     isCancelled,
   } = opts;
 
   if (typeof document === "undefined" || sizeX <= 0 || sizeY <= 0) return null;
-  if (!showObstacles && !showResources && !showRelics) return null;
+  if (!showObstacles && !showResources && !showRelics && !showAnimals) return null;
 
   const instances = getInitialInstances(replay);
 
@@ -412,7 +433,8 @@ export async function renderRealisticObjects(opts: {
     | { kind: "obstacle"; x: number; y: number; sx: number; sy: number; depth: number; typeId: number; key: string }
     | { kind: "fallback"; x: number; y: number; sx: number; sy: number; depth: number; w: number; h: number }
     | { kind: "tree"; x: number; y: number; sx: number; sy: number; depth: number; species: string; seed: number }
-    | { kind: "resource"; x: number; y: number; sx: number; sy: number; depth: number; key: ResourceKey; scaleMul: number };
+    | { kind: "resource"; x: number; y: number; sx: number; sy: number; depth: number; key: ResourceKey; scaleMul: number }
+    | { kind: "animal"; x: number; y: number; sx: number; sy: number; depth: number; key: string; group: AnimalGroup };
 
   const rawWidth = (sizeX + sizeY) * terrainScale * 0.5;
   const rawHeight = (sizeX + sizeY) * terrainScale * 0.25;
@@ -446,6 +468,24 @@ export async function renderRealisticObjects(opts: {
       else if (tid === 2599) forageVariants.set(coord, "forage_papaya");
       else if (tid === 2650) forageVariants.set(coord, "forage_pineapple");
       else if (TREE_ID_TO_SPECIES[tid]) treeSpeciesByCoord.set(coord, TREE_ID_TO_SPECIES[tid]);
+    }
+
+    if (showAnimals) {
+      const animal = getAnimalInfo(tid);
+      if (animal) {
+        const p = toOffscreen(obj.x, obj.y);
+        items.push({
+          kind: "animal",
+          x: obj.x,
+          y: obj.y,
+          sx: p.x,
+          sy: p.y,
+          depth: p.y,
+          key: animal.key,
+          group: animal.group,
+        });
+        continue;
+      }
     }
 
     if (!showObstacles) continue;
@@ -526,19 +566,22 @@ export async function renderRealisticObjects(opts: {
   const needObs = items.some((i) => i.kind === "obstacle");
   const needRes = items.some((i) => i.kind === "resource");
   const needTrees = items.some((i) => i.kind === "tree");
+  const needAnimals = items.some((i) => i.kind === "animal");
 
-  const [cliffManifest, obstacleManifest, resourceSprites, treeManifest] = await Promise.all([
+  const [cliffManifest, obstacleManifest, resourceSprites, treeManifest, animalManifest] = await Promise.all([
     needCliffs ? loadCliffManifest() : Promise.resolve(null),
     needObs ? loadObstacleManifest() : Promise.resolve(null),
     needRes ? loadResourceSprites() : Promise.resolve(null),
     needTrees ? loadTreeManifest() : Promise.resolve(null),
+    needAnimals ? loadAnimalManifest() : Promise.resolve(null),
   ]);
   if (isCancelled?.()) return null;
 
-  // Load ONLY the cliff sheets, obstacle PNGs, and tree PNGs actually used on this map
+  // Load ONLY the cliff sheets, obstacle PNGs, tree PNGs, and animal WebPs actually used on this map
   const cliffSheets = new Map<CliffBiome, HTMLImageElement>();
   const obsImages = new Map<string, HTMLImageElement>();
   const treeImages = new Map<string, HTMLImageElement>();
+  const animalImages = new Map<string, HTMLImageElement>();
 
   const loadTasks: Promise<void>[] = [];
   if (needCliffs && cliffManifest) {
@@ -572,6 +615,16 @@ export async function renderRealisticObjects(opts: {
       Promise.all([...treeFiles].map(async (file) => {
         const img = await loadTreeImage(file);
         if (img) treeImages.set(file, img);
+      })).then(() => {})
+    );
+  }
+  if (needAnimals && animalManifest) {
+    const animalKeys = [...new Set(items.flatMap((i) => (i.kind === "animal" ? [i.key] : [])))];
+    loadTasks.push(
+      Promise.all(animalKeys.map(async (key) => {
+        if (!animalManifest[key]) return;
+        const img = await loadAnimalImage(key);
+        if (img) animalImages.set(key, img);
       })).then(() => {})
     );
   }
@@ -684,6 +737,21 @@ export async function renderRealisticObjects(opts: {
       }
       const s = cliffScale * item.scaleMul;
       ctx.drawImage(sp.img, item.sx - sp.anchorX * s, item.sy - sp.anchorY * s, sp.w * s, sp.h * s);
+    } else if (item.kind === "animal") {
+      const fr = animalManifest?.[item.key];
+      const img = animalImages.get(item.key);
+      if (!fr || !img) {
+        ctx.beginPath();
+        ctx.arc(item.sx, item.sy, Math.max(2, effScale * 0.25), 0, Math.PI * 2);
+        ctx.fillStyle = ANIMAL_CLASSIC_COLORS[item.group];
+        ctx.fill();
+        ctx.strokeStyle = "rgba(0,0,0,0.6)";
+        ctx.lineWidth = Math.max(0.75, effScale * 0.06);
+        ctx.stroke();
+        continue;
+      }
+      const s = cliffScale * (item.group === "fish" ? 1.15 : 1.25);
+      ctx.drawImage(img, item.sx - fr.anchorX * s, item.sy - fr.anchorY * s, fr.w * s, fr.h * s);
     }
   }
 
