@@ -634,10 +634,10 @@ function hashDir(absDir, urlPrefix) {
     }
   }
 }
-hashDir(TERRAIN_OUT, "/terrain");
-hashDir(RES_OUT, "/resources");
-hashDir(CLIFF_OUT, "/cliffs");
-hashDir(OBS_OUT, "/obstacles");
+hashDir(TERRAIN_OUT, "terrain");
+hashDir(RES_OUT, "resources");
+hashDir(CLIFF_OUT, "cliffs");
+hashDir(OBS_OUT, "obstacles");
 
 const hashEntries = Object.entries(hashes)
   .sort(([a], [b]) => a.localeCompare(b))
@@ -649,8 +649,9 @@ ${hashEntries}
 };
 
 export function withAssetVersion(url: string): string {
-  const hash = REALISTIC_ASSET_HASHES[url];
-  return hash ? \`\${url}?v=\${hash}\` : url;
+  const rel = url.replace(/^\\/+/, "");
+  const hash = REALISTIC_ASSET_HASHES[rel];
+  return hash ? \`\${rel}?v=\${hash}\` : rel;
 }
 `;
 fs.writeFileSync(path.join(ROOT, "src", "lib", "realisticAssetHashes.ts"), hashFile);

@@ -219,7 +219,7 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
 
 function loadCliffManifest(): Promise<CliffManifest | null> {
   if (cliffManifestPromise) return cliffManifestPromise;
-  cliffManifestPromise = fetch(withAssetVersion("/cliffs/manifest.json"))
+  cliffManifestPromise = fetch(withAssetVersion("cliffs/manifest.json"))
     .then((r) => (r.ok ? (r.json() as Promise<CliffManifest>) : null))
     .catch(() => null);
   return cliffManifestPromise;
@@ -228,7 +228,7 @@ function loadCliffManifest(): Promise<CliffManifest | null> {
 function loadCliffSheet(biome: CliffBiome): Promise<HTMLImageElement | null> {
   const existing = cliffSheetCache.get(biome);
   if (existing) return existing;
-  const p = loadImage(`/cliffs/${biome}.png`);
+  const p = loadImage(`cliffs/${biome}.png`);
   cliffSheetCache.set(biome, p);
   return p;
 }
@@ -237,7 +237,7 @@ function loadObstacleManifest() {
   if (obstacleManifestPromise) return obstacleManifestPromise;
   obstacleManifestPromise = (async () => {
     try {
-      const res = await fetch(withAssetVersion("/obstacles/manifest.json"));
+      const res = await fetch(withAssetVersion("obstacles/manifest.json"));
       if (!res.ok) return null;
       const raw = (await res.json()) as Record<string, SpriteMeta | number>;
       const scale = typeof raw._scale === "number" ? raw._scale : 0.75;
@@ -256,7 +256,7 @@ function loadObstacleManifest() {
 function loadObstacleImage(key: string): Promise<HTMLImageElement | null> {
   const existing = obstacleImageCache.get(key);
   if (existing) return existing;
-  const p = loadImage(`/obstacles/${key}.png`);
+  const p = loadImage(`obstacles/${key}.png`);
   obstacleImageCache.set(key, p);
   return p;
 }
@@ -265,14 +265,14 @@ function loadResourceSprites(): Promise<Partial<Record<ResourceKey, SpriteMeta &
   if (resourceSpritesPromise) return resourceSpritesPromise;
   resourceSpritesPromise = (async () => {
     try {
-      const res = await fetch(withAssetVersion("/resources/manifest.json"));
+      const res = await fetch(withAssetVersion("resources/manifest.json"));
       if (!res.ok) return null;
       const manifest = (await res.json()) as Record<ResourceKey, SpriteMeta>;
       const entries = await Promise.all(
         RESOURCE_KEYS.map(async (key) => {
           const meta = manifest[key];
           if (!meta) return null;
-          const img = await loadImage(`/resources/${key}.png`);
+          const img = await loadImage(`resources/${key}.png`);
           return img ? ([key, { ...meta, img }] as const) : null;
         })
       );
@@ -292,7 +292,7 @@ function loadTreeManifest() {
   if (treeManifestPromise) return treeManifestPromise;
   treeManifestPromise = (async () => {
     try {
-      const res = await fetch(withAssetVersion("/resources/trees/manifest.json"));
+      const res = await fetch(withAssetVersion("resources/trees/manifest.json"));
       if (!res.ok) return null;
       const data = (await res.json()) as {
         scale?: number;
@@ -309,7 +309,7 @@ function loadTreeManifest() {
 function loadTreeImage(file: string): Promise<HTMLImageElement | null> {
   const existing = treeImageCache.get(file);
   if (existing) return existing;
-  const p = loadImage(`/resources/trees/${file}`);
+  const p = loadImage(`resources/trees/${file}`);
   treeImageCache.set(file, p);
   return p;
 }
