@@ -927,7 +927,8 @@ export async function renderRealisticObjects(opts: {
         const c = toOffscreen(startX + size / 2, startY + size / 2);
         ctx.drawImage(img, c.x - (fr.w * s) / 2, c.y - (fr.h * s) / 2, fr.w * s, fr.h * s);
       } else {
-        ctx.drawImage(img, item.sx - fr.anchorX * s, item.sy - fr.anchorY * s, fr.w * s, fr.h * s);
+        const c = toOffscreen(Math.floor(item.x) + 0.5, Math.floor(item.y) + 0.5);
+        ctx.drawImage(img, c.x - fr.anchorX * s, c.y - fr.anchorY * s, fr.w * s, fr.h * s);
       }
     }
   }
