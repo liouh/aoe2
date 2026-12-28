@@ -567,7 +567,12 @@ export default function Home() {
             </div>
           )}
         </main>
-        <footer className="flex flex-wrap items-center justify-between gap-4 px-6 pb-6 text-xs text-[color:var(--muted)]">
+        <footer className="flex flex-wrap items-center justify-between gap-4 px-4 pb-6 text-xs text-[color:var(--muted)]">
+          <Toggle
+            label="Dark mode"
+            checked={theme === "dark"}
+            onChange={toggleTheme}
+          />
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1">
               Designed by
@@ -580,11 +585,6 @@ export default function Home() {
               Report a bug
             </a>
           </div>
-          <Toggle
-            label="Dark mode"
-            checked={theme === "dark"}
-            onChange={toggleTheme}
-          />
         </footer>
       </div>
     </div>
