@@ -488,13 +488,32 @@ for (const [key, fname] of Object.entries(treeSpecs)) {
     continue;
   }
   const frames = decodeSLD(full, 999, TREE_SCALE);
+  const isBushOrReed = key.startsWith("tree_bush_") || key.startsWith("tree_reeds");
   treeManifest.groups[key] = [];
   for (let idx = 0; idx < frames.length; idx++) {
     const fr = frames[idx];
-    const outName = `${key}_${idx}.webp`;
+    // Skip empty 1×1 frames (e.g. blank tree_reeds animation slots)
+    if (fr.w <= 1 && fr.h <= 1 && fr.rgba[3] === 0) continue;
+    let anchorX = fr.anchorX;
+    if (!isBushOrReed) {
+      // Anchor tree sprites horizontally at their trunk base (bottom 6px centroid)
+      // instead of raw SLD hotX, which can sit off-center on leaning palms/jungles.
+      let sumX = 0, cnt = 0;
+      const y0 = Math.max(0, fr.h - 6);
+      for (let y = y0; y < fr.h; y++) {
+        for (let x = 0; x < fr.w; x++) {
+          if (fr.rgba[(y * fr.w + x) * 4 + 3] > 64) {
+            sumX += x;
+            cnt++;
+          }
+        }
+      }
+      if (cnt > 0) anchorX = Math.round((sumX / cnt) * 10) / 10;
+    }
+    const outName = `${key}_${treeManifest.groups[key].length}.webp`;
     const webp = await encodeWebP(fr.rgba, fr.w, fr.h, 90);
     fs.writeFileSync(path.join(TREES_OUT, outName), webp);
-    treeManifest.groups[key].push({ file: outName, w: fr.w, h: fr.h, anchorX: fr.anchorX, anchorY: fr.anchorY });
+    treeManifest.groups[key].push({ file: outName, w: fr.w, h: fr.h, anchorX, anchorY: fr.anchorY });
     treeBytes += webp.length;
     treeItems.push(fr);
   }
