@@ -215,7 +215,7 @@ void main() {
 
   // Gentle contrast & warmth finish
   vec3 lit = ground * light;
-  lit = mix(lit, lit * lit * (3.0 - 2.0 * lit), 0.18) * vec3(1.04, 1.0, 0.95);
+  lit = mix(lit, lit * lit * (3.0 - 2.0 * lit), 0.18) * vec3(1.0, 0.95, 0.95);
   outColor = vec4(clamp(lit, 0.0, 1.0), 1.0);
 }
 `;
