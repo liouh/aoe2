@@ -1373,7 +1373,7 @@ export const extractKingTracks = (
         const n = getBuildingName(b.buildingTypeId).toLowerCase();
         return n.includes("watch tower") || n.includes("guard tower") || n.includes("keep") || n.includes("donjon");
       });
-      const target = nearest(tcs) ?? nearest(towers);
+      const target = nearest(castles) ?? nearest(tcs) ?? nearest(towers);
       if (target) {
         waypoints.push({
           x: target.x,
