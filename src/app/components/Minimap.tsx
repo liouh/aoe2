@@ -216,6 +216,7 @@ export function Minimap({
   const realisticObjectsCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const realisticObjectsKeyRef = useRef<string>("");
   const [realisticMode, setRealisticMode] = useState(true);
+  const [realisticProgress, setRealisticProgress] = useState<number | null>(null);
   const [realisticTerrainVersion, setRealisticTerrainVersion] = useState(0);
   const obstacleCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const resourceCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -438,13 +439,13 @@ export function Minimap({
         />
       </div>
       <Toggle
-        label="Realistic map"
+        label={realisticProgress !== null ? `Realistic map (${realisticProgress}%)` : "Realistic map"}
         checked={realisticMode}
         onChange={setRealisticMode}
         className="mt-1"
       />
     </div>
-  ), [minimapViewOptions, minimapViewFilters, viewSelectOptions, currentViewId, realisticMode]);
+  ), [minimapViewOptions, minimapViewFilters, viewSelectOptions, currentViewId, realisticMode, realisticProgress]);
 
   const fullscreenButton = (extraClass = "") => (
     <button
@@ -637,7 +638,10 @@ export function Minimap({
 
   // Lazily render WebGL 2 realistic terrain + AoE2 resource/relic sprites when Realistic mode is toggled on
   useEffect(() => {
-    if (!realisticMode) return;
+    if (!realisticMode) {
+      setRealisticProgress(null);
+      return;
+    }
     const sizeX = mapInfo?.size_x;
     const sizeY = mapInfo?.size_y;
     const tiles = mapInfo?.tiles;
@@ -648,11 +652,28 @@ export function Minimap({
     const needObjects =
       (showObstacles || showResources || showRelics || showAnimals) &&
       (!realisticObjectsCanvasRef.current || realisticObjectsKeyRef.current !== objectsKey);
-    if (!needTerrain && !needObjects) return;
+    if (!needTerrain && !needObjects) {
+      setRealisticProgress(null);
+      return;
+    }
 
     let cancelled = false;
     const terrainWidth = (sizeX + sizeY) * BASE_TERRAIN_SCALE * 0.5;
     const terrainHeight = (sizeX + sizeY) * BASE_TERRAIN_SCALE * 0.25;
+
+    const progress = {
+      terrain: [0, 0] as [number, number],
+      objects: [0, 0] as [number, number],
+    };
+    const reportProgress = () => {
+      if (cancelled) return;
+      const total = progress.terrain[1] + progress.objects[1];
+      if (total > 0) {
+        const loaded = progress.terrain[0] + progress.objects[0];
+        setRealisticProgress(Math.min(100, Math.round((loaded / total) * 100)));
+      }
+    };
+    setRealisticProgress(0);
 
     const pending: Partial<{
       terrain: HTMLCanvasElement | null;
@@ -661,7 +682,18 @@ export function Minimap({
     const tasks: Promise<void>[] = [];
     if (needTerrain) {
       tasks.push(
-        renderRealisticTerrain(tiles, sizeX, sizeY, terrainWidth, terrainHeight, () => cancelled)
+        renderRealisticTerrain(
+          tiles,
+          sizeX,
+          sizeY,
+          terrainWidth,
+          terrainHeight,
+          () => cancelled,
+          (loaded, total) => {
+            progress.terrain = [loaded, total];
+            reportProgress();
+          }
+        )
           .then((canvas) => { pending.terrain = canvas; })
           .catch((err) => console.error("Failed to render realistic terrain:", err))
       );
@@ -682,6 +714,10 @@ export function Minimap({
           showAnimals,
           getPlayerColor,
           isCancelled: () => cancelled,
+          onProgress: (loaded, total) => {
+            progress.objects = [loaded, total];
+            reportProgress();
+          },
         })
           .then((canvas) => { pending.objects = canvas; })
           .catch((err) => console.error("Failed to render realistic objects:", err))
@@ -691,6 +727,7 @@ export function Minimap({
     // Commit realistic terrain and unified depth-sorted objects together in a single frame.
     void Promise.all(tasks).then(() => {
       if (cancelled) return;
+      setRealisticProgress(null);
       let changed = false;
       if (pending.terrain) { realisticTerrainCanvasRef.current = pending.terrain; changed = true; }
       if (needObjects) {

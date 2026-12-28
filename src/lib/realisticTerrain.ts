@@ -235,7 +235,8 @@ export async function renderRealisticTerrain(
   sizeY: number,
   targetWidth: number,
   targetHeight: number,
-  isCancelled?: () => boolean
+  isCancelled?: () => boolean,
+  onProgress?: (loaded: number, total: number) => void
 ): Promise<HTMLCanvasElement | null> {
   if (typeof document === "undefined" || sizeX <= 0 || sizeY <= 0) return null;
 
@@ -263,7 +264,18 @@ export async function renderRealisticTerrain(
     }
   }
 
-  const images = await Promise.all(uniqueNames.map(loadTextureImage));
+  let loadedCount = 0;
+  const totalCount = uniqueNames.length;
+  onProgress?.(0, totalCount);
+  const images = await Promise.all(
+    uniqueNames.map((name) =>
+      loadTextureImage(name).then((img) => {
+        loadedCount++;
+        if (!isCancelled?.()) onProgress?.(loadedCount, totalCount);
+        return img;
+      })
+    )
+  );
   if (isCancelled?.()) return null;
 
   const canvas = document.createElement("canvas");

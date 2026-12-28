@@ -416,6 +416,7 @@ export async function renderRealisticObjects(opts: {
   showAnimals: boolean;
   getPlayerColor?: (playerId?: number) => string;
   isCancelled?: () => boolean;
+  onProgress?: (loaded: number, total: number) => void;
 }): Promise<HTMLCanvasElement | null> {
   const {
     replay,
@@ -431,6 +432,7 @@ export async function renderRealisticObjects(opts: {
     showAnimals,
     getPlayerColor,
     isCancelled,
+    onProgress,
   } = opts;
 
   if (typeof document === "undefined" || sizeX <= 0 || sizeY <= 0) return null;
@@ -609,7 +611,49 @@ export async function renderRealisticObjects(opts: {
   ]);
   if (isCancelled?.()) return null;
 
-  // Load ONLY the cliff sheets, obstacle WebPs, resource WebPs, tree WebPs, and animal WebPs actually used on this map
+  // Collect ONLY the cliff sheets, obstacle WebPs, resource WebPs, tree WebPs, and animal WebPs actually used on this map
+  const resFiles = new Set<string>();
+  if (needRes && resourceManifest) {
+    for (const item of items) {
+      if (item.kind !== "resource") continue;
+      const fr = resolveManifestFrame(resourceManifest[item.key], item.key, item.seed);
+      if (fr) resFiles.add(fr.file);
+    }
+  }
+  const biomes = needCliffs && cliffManifest
+    ? [...new Set(items.flatMap((i) => (i.kind === "cliff" ? [i.biome] : [])))]
+    : [];
+  const obsFiles = new Set<string>();
+  if (needObs && obstacleManifest) {
+    for (const item of items) {
+      if (item.kind !== "obstacle") continue;
+      const fr = resolveManifestFrame(obstacleManifest.manifest[item.key], item.key, item.seed);
+      if (fr) obsFiles.add(fr.file);
+    }
+  }
+  const treeFiles = new Set<string>();
+  if (needTrees && treeManifest) {
+    for (const item of items) {
+      if (item.kind !== "tree") continue;
+      const group = treeManifest.groups[item.species] ?? treeManifest.groups.tree_oak;
+      const fr = group?.[item.seed % group.length];
+      if (fr) treeFiles.add(fr.file);
+    }
+  }
+  const animalKeys = needAnimals && animalManifest
+    ? [...new Set(items.flatMap((i) => (i.kind === "animal" ? [i.key] : [])))].filter((k) => Boolean(animalManifest[k]))
+    : [];
+
+  const totalAssets = resFiles.size + biomes.length + obsFiles.size + treeFiles.size + animalKeys.length;
+  let loadedAssets = 0;
+  onProgress?.(0, totalAssets);
+  const track = <T,>(p: Promise<T>): Promise<T> =>
+    p.then((val) => {
+      loadedAssets++;
+      if (!isCancelled?.()) onProgress?.(loadedAssets, totalAssets);
+      return val;
+    });
+
   const cliffSheets = new Map<CliffBiome, HTMLImageElement>();
   const obsImages = new Map<string, HTMLImageElement>();
   const resImages = new Map<string, HTMLImageElement>();
@@ -617,64 +661,42 @@ export async function renderRealisticObjects(opts: {
   const animalImages = new Map<string, HTMLImageElement>();
 
   const loadTasks: Promise<void>[] = [];
-  if (needRes && resourceManifest) {
-    const resFiles = new Set<string>();
-    for (const item of items) {
-      if (item.kind !== "resource") continue;
-      const fr = resolveManifestFrame(resourceManifest[item.key], item.key, item.seed);
-      if (fr) resFiles.add(fr.file);
-    }
+  if (resFiles.size > 0) {
     loadTasks.push(
       Promise.all([...resFiles].map(async (file) => {
-        const img = await loadResourceImage(file);
+        const img = await track(loadResourceImage(file));
         if (img) resImages.set(file, img);
       })).then(() => { })
     );
   }
-  if (needCliffs && cliffManifest) {
-    const biomes = [...new Set(items.flatMap((i) => (i.kind === "cliff" ? [i.biome] : [])))];
+  if (biomes.length > 0) {
     loadTasks.push(
       Promise.all(biomes.map(async (b) => {
-        const img = await loadCliffSheet(b);
+        const img = await track(loadCliffSheet(b));
         if (img) cliffSheets.set(b, img);
       })).then(() => { })
     );
   }
-  if (needObs && obstacleManifest) {
-    const obsFiles = new Set<string>();
-    for (const item of items) {
-      if (item.kind !== "obstacle") continue;
-      const fr = resolveManifestFrame(obstacleManifest.manifest[item.key], item.key, item.seed);
-      if (fr) obsFiles.add(fr.file);
-    }
+  if (obsFiles.size > 0) {
     loadTasks.push(
       Promise.all([...obsFiles].map(async (file) => {
-        const img = await loadObstacleImage(file);
+        const img = await track(loadObstacleImage(file));
         if (img) obsImages.set(file, img);
       })).then(() => { })
     );
   }
-  if (needTrees && treeManifest) {
-    const treeFiles = new Set<string>();
-    for (const item of items) {
-      if (item.kind !== "tree") continue;
-      const group = treeManifest.groups[item.species] ?? treeManifest.groups.tree_oak;
-      const fr = group?.[item.seed % group.length];
-      if (fr) treeFiles.add(fr.file);
-    }
+  if (treeFiles.size > 0) {
     loadTasks.push(
       Promise.all([...treeFiles].map(async (file) => {
-        const img = await loadTreeImage(file);
+        const img = await track(loadTreeImage(file));
         if (img) treeImages.set(file, img);
       })).then(() => { })
     );
   }
-  if (needAnimals && animalManifest) {
-    const animalKeys = [...new Set(items.flatMap((i) => (i.kind === "animal" ? [i.key] : [])))];
+  if (animalKeys.length > 0) {
     loadTasks.push(
       Promise.all(animalKeys.map(async (key) => {
-        if (!animalManifest[key]) return;
-        const img = await loadAnimalImage(key);
+        const img = await track(loadAnimalImage(key));
         if (img) animalImages.set(key, img);
       })).then(() => { })
     );
