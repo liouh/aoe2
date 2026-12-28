@@ -299,10 +299,10 @@ export function Minimap({
       name: string;
       color: string;
       group: string;
+      playerId: number;
     }> = [];
     for (const obj of initObjs) {
-      if (obj?.player_id !== 0) continue;
-      if (typeof obj.x !== "number" || typeof obj.y !== "number") continue;
+      if (typeof obj?.x !== "number" || typeof obj?.y !== "number") continue;
       const info = getAnimalInfo(obj.object_type_id);
       if (!info) continue;
       const rawName = getEntityName(obj.object_type_id) ?? info.group;
@@ -327,12 +327,13 @@ export function Minimap({
         centerX: startX + size / 2,
         centerY: startY + size / 2,
         name: rawName,
-        color: ANIMAL_CLASSIC_COLORS[info.group],
+        color: obj.player_id > 0 ? getPlayerColor(obj.player_id) : ANIMAL_CLASSIC_COLORS[info.group],
         group: groupLabel,
+        playerId: typeof obj.player_id === "number" ? obj.player_id : 0,
       });
     }
     return list;
-  }, [replay]);
+  }, [replay, getPlayerColor]);
 
   const minimapViewOptions: SelectOption<string>[] = useMemo(() => {
     const opts: SelectOption<string>[] = [
@@ -580,12 +581,15 @@ export function Minimap({
       }
       const match = closestBox ?? closestRadius;
       if (match) {
+        const ownerName = match.playerId > 0
+          ? players.find((p) => p.id === match.playerId)?.name
+          : undefined;
         setHoveredEntity({
           name: match.name,
-          playerId: 0,
+          playerId: match.playerId,
           type: "animal",
           color: match.color,
-          subtitle: match.group,
+          subtitle: ownerName ?? match.group,
         });
         setTooltipPos({ x: clientX, y: clientY });
         return;
@@ -593,7 +597,7 @@ export function Minimap({
     }
 
     setHoveredEntity(null);
-  }, [showFarms, showBuildingOutlines, showKings, showAnimals, animalEntries]);
+  }, [showFarms, showBuildingOutlines, showKings, showAnimals, animalEntries, players]);
 
   useEffect(() => {
     if (!hoveredEntity) return;
@@ -676,6 +680,7 @@ export function Minimap({
           showResources,
           showRelics,
           showAnimals,
+          getPlayerColor,
           isCancelled: () => cancelled,
         })
           .then((canvas) => { pending.objects = canvas; })
@@ -699,7 +704,7 @@ export function Minimap({
     return () => {
       cancelled = true;
     };
-  }, [realisticMode, replay, mapInfo, mapResources, cliffFacets, showObstacles, showResources, showRelics, showAnimals]);
+  }, [realisticMode, replay, mapInfo, mapResources, cliffFacets, showObstacles, showResources, showRelics, showAnimals, getPlayerColor]);
 
   // Handle Escape key to exit fullscreen
   useEffect(() => {
@@ -1566,8 +1571,7 @@ export function Minimap({
       const initObjs = typeof initMap?.get === "function" ? initMap.get("initial_object_instances") : initMap?.initial_object_instances;
       if (actx && Array.isArray(initObjs)) {
         for (const obj of initObjs) {
-          if (obj?.player_id !== 0) continue;
-          if (typeof obj.x !== "number" || typeof obj.y !== "number") continue;
+          if (typeof obj?.x !== "number" || typeof obj?.y !== "number") continue;
           const info = getAnimalInfo(obj.object_type_id);
           if (!info) continue;
           const size = getAnimalBoxSize(info);
@@ -1582,7 +1586,7 @@ export function Minimap({
           const ry = Math.max(1.2, offScale * 0.17);
           actx.beginPath();
           actx.ellipse(pt.x, pt.y, rx, ry, 0, 0, Math.PI * 2);
-          actx.fillStyle = ANIMAL_CLASSIC_COLORS[info.group];
+          actx.fillStyle = obj.player_id > 0 ? getPlayerColor(obj.player_id) : ANIMAL_CLASSIC_COLORS[info.group];
           actx.fill();
           actx.strokeStyle = "rgba(0,0,0,0.65)";
           actx.lineWidth = Math.max(0.75, offScale * 0.05);

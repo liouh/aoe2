@@ -414,6 +414,7 @@ export async function renderRealisticObjects(opts: {
   showResources: boolean;
   showRelics: boolean;
   showAnimals: boolean;
+  getPlayerColor?: (playerId?: number) => string;
   isCancelled?: () => boolean;
 }): Promise<HTMLCanvasElement | null> {
   const {
@@ -428,6 +429,7 @@ export async function renderRealisticObjects(opts: {
     showResources,
     showRelics,
     showAnimals,
+    getPlayerColor,
     isCancelled,
   } = opts;
 
@@ -442,7 +444,7 @@ export async function renderRealisticObjects(opts: {
     | { kind: "fallback"; x: number; y: number; sx: number; sy: number; depth: number; w: number; h: number }
     | { kind: "tree"; x: number; y: number; sx: number; sy: number; depth: number; species: string; seed: number }
     | { kind: "resource"; x: number; y: number; sx: number; sy: number; depth: number; key: ResourceKey; scaleMul: number; seed: number }
-    | { kind: "animal"; x: number; y: number; sx: number; sy: number; depth: number; key: string; group: AnimalGroup };
+    | { kind: "animal"; x: number; y: number; sx: number; sy: number; depth: number; key: string; group: AnimalGroup; playerId: number };
 
   const rawWidth = (sizeX + sizeY) * terrainScale * 0.5;
   const rawHeight = (sizeX + sizeY) * terrainScale * 0.25;
@@ -469,19 +471,8 @@ export async function renderRealisticObjects(opts: {
   const items: DrawItem[] = [];
 
   for (const obj of instances) {
-    if (obj?.player_id !== 0) continue;
-    if (typeof obj.x !== "number" || typeof obj.y !== "number") continue;
+    if (typeof obj?.x !== "number" || typeof obj?.y !== "number") continue;
     const tid = obj.object_type_id;
-    const coord = `${Math.floor(obj.x)},${Math.floor(obj.y)}`;
-
-    if (showResources) {
-      if (tid === 1059) resourceVariants.set(coord, "forage_fruit");
-      else if (tid === 2170) resourceVariants.set(coord, "oysters");
-      else if (tid === 2599) resourceVariants.set(coord, "forage_papaya");
-      else if (tid === 2650) resourceVariants.set(coord, "forage_pineapple");
-      else if (TREE_ID_TO_SPECIES[tid]) treeSpeciesByCoord.set(coord, TREE_ID_TO_SPECIES[tid]);
-      if (typeof obj.object_id === "number") treeObjectIdByCoord.set(coord, obj.object_id);
-    }
 
     if (showAnimals) {
       const animal = getAnimalInfo(tid);
@@ -496,9 +487,22 @@ export async function renderRealisticObjects(opts: {
           depth: p.y,
           key: animal.key,
           group: animal.group,
+          playerId: typeof obj.player_id === "number" ? obj.player_id : 0,
         });
         continue;
       }
+    }
+
+    if (obj.player_id !== 0) continue;
+    const coord = `${Math.floor(obj.x)},${Math.floor(obj.y)}`;
+
+    if (showResources) {
+      if (tid === 1059) resourceVariants.set(coord, "forage_fruit");
+      else if (tid === 2170) resourceVariants.set(coord, "oysters");
+      else if (tid === 2599) resourceVariants.set(coord, "forage_papaya");
+      else if (tid === 2650) resourceVariants.set(coord, "forage_pineapple");
+      else if (TREE_ID_TO_SPECIES[tid]) treeSpeciesByCoord.set(coord, TREE_ID_TO_SPECIES[tid]);
+      if (typeof obj.object_id === "number") treeObjectIdByCoord.set(coord, obj.object_id);
     }
 
     if (!showObstacles) continue;
@@ -749,10 +753,12 @@ export async function renderRealisticObjects(opts: {
   }
   ctx.fill();
 
-  // Color-coded grid-tile shadows beneath land animals matching their Classic oval color.
+  // Color-coded grid-tile shadows beneath land animals (player color if owned, else group color).
+  const getAnimalDrawColor = (item: { group: AnimalGroup; playerId: number }) =>
+    item.playerId > 0 && getPlayerColor ? getPlayerColor(item.playerId) : ANIMAL_CLASSIC_COLORS[item.group];
   const landColors = new Set<string>();
   for (const item of items) {
-    if (item.kind === "animal" && !isAquaticAnimal(item)) landColors.add(ANIMAL_CLASSIC_COLORS[item.group]);
+    if (item.kind === "animal" && !isAquaticAnimal(item)) landColors.add(getAnimalDrawColor(item));
   }
   ctx.save();
   ctx.globalAlpha = 0.5;
@@ -761,7 +767,7 @@ export async function renderRealisticObjects(opts: {
     ctx.beginPath();
     for (const item of items) {
       if (item.kind !== "animal" || isAquaticAnimal(item)) continue;
-      if (ANIMAL_CLASSIC_COLORS[item.group] !== color) continue;
+      if (getAnimalDrawColor(item) !== color) continue;
       const tx = Math.floor(item.x);
       const ty = Math.floor(item.y);
       const p1 = toOffscreen(tx, ty);
@@ -910,7 +916,7 @@ export async function renderRealisticObjects(opts: {
         const ry = Math.max(1.4, effScale * 0.17);
         ctx.beginPath();
         ctx.ellipse(item.sx, item.sy, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fillStyle = ANIMAL_CLASSIC_COLORS[item.group];
+        ctx.fillStyle = getAnimalDrawColor(item);
         ctx.fill();
         ctx.strokeStyle = "rgba(0,0,0,0.6)";
         ctx.lineWidth = Math.max(0.75, effScale * 0.06);
