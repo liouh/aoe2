@@ -55,6 +55,14 @@ const TREE_FACET_IDS = new Set([
   2529, 2567, 2570, 2580, 2583, 2731, 2732, 2733,
 ]);
 
+const RESOURCE_AND_ROCK_FACET_IDS = new Set([
+  // Gold, Stone, Oysters, Forage variants
+  59, 66, 839, 841, 1059, 2170, 2599, 2650,
+  // Mountains & Rocks
+  310, 311, 389, 396, 623, 744, 745, 918, 1041, 1042, 1043, 1044, 1045, 1046,
+  1047, 1048, 1049, 1050, 1148, 1149, 1323, 1967, 2008, 2009, 2515, 2734,
+]);
+
 const OBSTACLE_ID_TO_KEY: Record<number, string> = {
   // Mountains
   310: "mountain_01",
@@ -127,7 +135,8 @@ export async function extractCliffFacets(buffer: ArrayBuffer): Promise<Record<nu
       if (view.getUint8(i - 18) !== 10) continue; // object_kind === 10
       if (view.getUint8(i - 17) !== 0) continue;  // player_id === 0 (gaia)
       const typeId = view.getUint16(i - 16, true);
-      if (!isCliffTypeId(typeId) && !TREE_FACET_IDS.has(typeId)) continue;
+      const isCliff = isCliffTypeId(typeId);
+      if (!isCliff && !TREE_FACET_IDS.has(typeId) && !RESOURCE_AND_ROCK_FACET_IDS.has(typeId)) continue;
 
       const x = view.getFloat32(i + 5, true);
       const y = view.getFloat32(i + 9, true);
@@ -136,7 +145,7 @@ export async function extractCliffFacets(buffer: ArrayBuffer): Promise<Record<nu
 
       const objectId = view.getUint32(i, true);
       const facet = view.getUint8(i + 4);
-      if (facet < 64) {
+      if (facet < 64 && (isCliff || !(objectId in facets))) {
         facets[objectId] = facet;
       }
     }

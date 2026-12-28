@@ -133,7 +133,7 @@ const FISH_BOX_SIZE: Record<string, number> = {
   fish_salmon: 2,
   fish_snapper: 2,
   fish_tuna: 2,
-  fish_whale: 2,
+  fish_whale: 3,
 };
 
 export function getAnimalBoxSize(info: AnimalInfo): number {

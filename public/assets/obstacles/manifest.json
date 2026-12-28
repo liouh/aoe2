@@ -1,0 +1,970 @@
+{
+  "_scale": 0.75,
+  "mountain_01": {
+    "w": 445,
+    "h": 290,
+    "anchorX": 197.3,
+    "anchorY": 149.3
+  },
+  "mountain_02": {
+    "w": 368,
+    "h": 280,
+    "anchorX": 166.5,
+    "anchorY": 135
+  },
+  "mountain_03": {
+    "w": 398,
+    "h": 263,
+    "anchorX": 213.8,
+    "anchorY": 158.3
+  },
+  "mountain_04": {
+    "w": 296,
+    "h": 302,
+    "anchorX": 141.8,
+    "anchorY": 160.5
+  },
+  "mountain_05": {
+    "w": 359,
+    "h": 262,
+    "anchorX": 157.5,
+    "anchorY": 135
+  },
+  "mountain_06": {
+    "w": 402,
+    "h": 278,
+    "anchorX": 182.3,
+    "anchorY": 156.8
+  },
+  "mountain_07": {
+    "w": 433,
+    "h": 303,
+    "anchorX": 185.3,
+    "anchorY": 153.8
+  },
+  "mountain_08": {
+    "w": 395,
+    "h": 287,
+    "anchorX": 174.8,
+    "anchorY": 147.8
+  },
+  "mountain_09": {
+    "w": 433,
+    "h": 269,
+    "anchorX": 197.3,
+    "anchorY": 129
+  },
+  "mountain_10": {
+    "w": 378,
+    "h": 293,
+    "anchorX": 160.5,
+    "anchorY": 156.8
+  },
+  "mountain_11": {
+    "w": 345,
+    "h": 260,
+    "anchorX": 126.8,
+    "anchorY": 144
+  },
+  "rock_1": {
+    "frames": [
+      {
+        "file": "rock_1_0.webp",
+        "w": 112,
+        "h": 71,
+        "anchorX": 56.3,
+        "anchorY": 51
+      },
+      {
+        "file": "rock_1_1.webp",
+        "w": 112,
+        "h": 82,
+        "anchorX": 51.8,
+        "anchorY": 51.8
+      },
+      {
+        "file": "rock_1_2.webp",
+        "w": 114,
+        "h": 65,
+        "anchorX": 62.3,
+        "anchorY": 40.5
+      },
+      {
+        "file": "rock_1_3.webp",
+        "w": 105,
+        "h": 60,
+        "anchorX": 51.8,
+        "anchorY": 39.8
+      },
+      {
+        "file": "rock_1_4.webp",
+        "w": 108,
+        "h": 60,
+        "anchorX": 55.5,
+        "anchorY": 30
+      },
+      {
+        "file": "rock_1_5.webp",
+        "w": 125,
+        "h": 79,
+        "anchorX": 64.5,
+        "anchorY": 58.5
+      }
+    ]
+  },
+  "rock_2": {
+    "frames": [
+      {
+        "file": "rock_2_0.webp",
+        "w": 83,
+        "h": 68,
+        "anchorX": 34.5,
+        "anchorY": 49.5
+      },
+      {
+        "file": "rock_2_1.webp",
+        "w": 83,
+        "h": 74,
+        "anchorX": 47.3,
+        "anchorY": 51
+      },
+      {
+        "file": "rock_2_2.webp",
+        "w": 98,
+        "h": 62,
+        "anchorX": 46.5,
+        "anchorY": 48
+      },
+      {
+        "file": "rock_2_3.webp",
+        "w": 85,
+        "h": 66,
+        "anchorX": 42.8,
+        "anchorY": 51
+      },
+      {
+        "file": "rock_2_4.webp",
+        "w": 88,
+        "h": 67,
+        "anchorX": 40.5,
+        "anchorY": 50.3
+      },
+      {
+        "file": "rock_2_5.webp",
+        "w": 86,
+        "h": 66,
+        "anchorX": 36,
+        "anchorY": 48.8
+      }
+    ]
+  },
+  "rock_3": {
+    "frames": [
+      {
+        "file": "rock_3_0.webp",
+        "w": 63,
+        "h": 40,
+        "anchorX": 33,
+        "anchorY": 23.3
+      },
+      {
+        "file": "rock_3_1.webp",
+        "w": 65,
+        "h": 52,
+        "anchorX": 28.5,
+        "anchorY": 36
+      },
+      {
+        "file": "rock_3_2.webp",
+        "w": 74,
+        "h": 54,
+        "anchorX": 39,
+        "anchorY": 39
+      },
+      {
+        "file": "rock_3_3.webp",
+        "w": 62,
+        "h": 35,
+        "anchorX": 27.8,
+        "anchorY": 24.8
+      },
+      {
+        "file": "rock_3_4.webp",
+        "w": 53,
+        "h": 30,
+        "anchorX": 24,
+        "anchorY": 18.8
+      },
+      {
+        "file": "rock_3_5.webp",
+        "w": 50,
+        "h": 31,
+        "anchorX": 24.8,
+        "anchorY": 21.8
+      }
+    ]
+  },
+  "rock_formation1": {
+    "frames": [
+      {
+        "file": "rock_formation1_0.webp",
+        "w": 57,
+        "h": 41,
+        "anchorX": 27,
+        "anchorY": 27
+      },
+      {
+        "file": "rock_formation1_1.webp",
+        "w": 65,
+        "h": 65,
+        "anchorX": 30,
+        "anchorY": 53.3
+      },
+      {
+        "file": "rock_formation1_2.webp",
+        "w": 68,
+        "h": 72,
+        "anchorX": 33.8,
+        "anchorY": 57
+      },
+      {
+        "file": "rock_formation1_3.webp",
+        "w": 65,
+        "h": 83,
+        "anchorX": 30.8,
+        "anchorY": 63
+      }
+    ]
+  },
+  "rock_formation2": {
+    "frames": [
+      {
+        "file": "rock_formation2_0.webp",
+        "w": 70,
+        "h": 122,
+        "anchorX": 36,
+        "anchorY": 105
+      },
+      {
+        "file": "rock_formation2_1.webp",
+        "w": 67,
+        "h": 111,
+        "anchorX": 35.3,
+        "anchorY": 93.8
+      }
+    ]
+  },
+  "rock_formation3": {
+    "w": 195,
+    "h": 195,
+    "anchorX": 107.3,
+    "anchorY": 151.5
+  },
+  "rock_beach": {
+    "frames": [
+      {
+        "file": "rock_beach_0.webp",
+        "w": 99,
+        "h": 161,
+        "anchorX": 60.8,
+        "anchorY": 168
+      },
+      {
+        "file": "rock_beach_1.webp",
+        "w": 146,
+        "h": 142,
+        "anchorX": 72,
+        "anchorY": 90
+      },
+      {
+        "file": "rock_beach_2.webp",
+        "w": 163,
+        "h": 151,
+        "anchorX": 75.8,
+        "anchorY": 91.5
+      },
+      {
+        "file": "rock_beach_3.webp",
+        "w": 134,
+        "h": 158,
+        "anchorX": 74.3,
+        "anchorY": 114
+      },
+      {
+        "file": "rock_beach_4.webp",
+        "w": 169,
+        "h": 176,
+        "anchorX": 95.3,
+        "anchorY": 133.5
+      },
+      {
+        "file": "rock_beach_5.webp",
+        "w": 170,
+        "h": 164,
+        "anchorX": 106.5,
+        "anchorY": 113.3
+      },
+      {
+        "file": "rock_beach_6.webp",
+        "w": 176,
+        "h": 173,
+        "anchorX": 90.8,
+        "anchorY": 132
+      },
+      {
+        "file": "rock_beach_7.webp",
+        "w": 98,
+        "h": 150,
+        "anchorX": 69.8,
+        "anchorY": 150
+      }
+    ]
+  },
+  "rock_jungle": {
+    "frames": [
+      {
+        "file": "rock_jungle_0.webp",
+        "w": 113,
+        "h": 74,
+        "anchorX": 51,
+        "anchorY": 53.3
+      },
+      {
+        "file": "rock_jungle_1.webp",
+        "w": 132,
+        "h": 92,
+        "anchorX": 73.5,
+        "anchorY": 56.3
+      },
+      {
+        "file": "rock_jungle_2.webp",
+        "w": 110,
+        "h": 65,
+        "anchorX": 63.8,
+        "anchorY": 45.8
+      },
+      {
+        "file": "rock_jungle_3.webp",
+        "w": 129,
+        "h": 91,
+        "anchorX": 56.3,
+        "anchorY": 60.8
+      },
+      {
+        "file": "rock_jungle_4.webp",
+        "w": 110,
+        "h": 80,
+        "anchorX": 60.8,
+        "anchorY": 52.5
+      },
+      {
+        "file": "rock_jungle_5.webp",
+        "w": 119,
+        "h": 58,
+        "anchorX": 63.8,
+        "anchorY": 37.5
+      }
+    ]
+  },
+  "rock_mossy": {
+    "frames": [
+      {
+        "file": "rock_mossy_0.webp",
+        "w": 93,
+        "h": 79,
+        "anchorX": 41.3,
+        "anchorY": 54
+      },
+      {
+        "file": "rock_mossy_1.webp",
+        "w": 112,
+        "h": 70,
+        "anchorX": 55.5,
+        "anchorY": 51
+      },
+      {
+        "file": "rock_mossy_2.webp",
+        "w": 111,
+        "h": 82,
+        "anchorX": 46.5,
+        "anchorY": 53.3
+      },
+      {
+        "file": "rock_mossy_3.webp",
+        "w": 106,
+        "h": 68,
+        "anchorX": 52.5,
+        "anchorY": 45
+      },
+      {
+        "file": "rock_mossy_4.webp",
+        "w": 112,
+        "h": 52,
+        "anchorX": 58.5,
+        "anchorY": 36
+      },
+      {
+        "file": "rock_mossy_5.webp",
+        "w": 112,
+        "h": 65,
+        "anchorX": 57,
+        "anchorY": 47.3
+      },
+      {
+        "file": "rock_mossy_6.webp",
+        "w": 76,
+        "h": 71,
+        "anchorX": 34.5,
+        "anchorY": 45.8
+      },
+      {
+        "file": "rock_mossy_7.webp",
+        "w": 69,
+        "h": 80,
+        "anchorX": 36,
+        "anchorY": 50.3
+      },
+      {
+        "file": "rock_mossy_8.webp",
+        "w": 103,
+        "h": 75,
+        "anchorX": 60,
+        "anchorY": 48.8
+      }
+    ]
+  },
+  "rock_pillar": {
+    "frames": [
+      {
+        "file": "rock_pillar_0.webp",
+        "w": 155,
+        "h": 265,
+        "anchorX": 72,
+        "anchorY": 231
+      },
+      {
+        "file": "rock_pillar_1.webp",
+        "w": 167,
+        "h": 281,
+        "anchorX": 97.5,
+        "anchorY": 246.8
+      },
+      {
+        "file": "rock_pillar_2.webp",
+        "w": 158,
+        "h": 275,
+        "anchorX": 76.5,
+        "anchorY": 239.3
+      },
+      {
+        "file": "rock_pillar_3.webp",
+        "w": 152,
+        "h": 198,
+        "anchorX": 72.8,
+        "anchorY": 162
+      }
+    ]
+  },
+  "rock_limestone": {
+    "frames": [
+      {
+        "file": "rock_limestone_0.webp",
+        "w": 76,
+        "h": 53,
+        "anchorX": 36.8,
+        "anchorY": 34.5
+      },
+      {
+        "file": "rock_limestone_1.webp",
+        "w": 73,
+        "h": 62,
+        "anchorX": 35.3,
+        "anchorY": 43.5
+      },
+      {
+        "file": "rock_limestone_2.webp",
+        "w": 78,
+        "h": 45,
+        "anchorX": 41.3,
+        "anchorY": 24.8
+      },
+      {
+        "file": "rock_limestone_3.webp",
+        "w": 71,
+        "h": 50,
+        "anchorX": 36,
+        "anchorY": 30
+      }
+    ]
+  },
+  "rock_snow": {
+    "frames": [
+      {
+        "file": "rock_snow_0.webp",
+        "w": 112,
+        "h": 71,
+        "anchorX": 56.3,
+        "anchorY": 51
+      },
+      {
+        "file": "rock_snow_1.webp",
+        "w": 111,
+        "h": 82,
+        "anchorX": 51,
+        "anchorY": 51.8
+      },
+      {
+        "file": "rock_snow_2.webp",
+        "w": 114,
+        "h": 65,
+        "anchorX": 62.3,
+        "anchorY": 40.5
+      },
+      {
+        "file": "rock_snow_3.webp",
+        "w": 105,
+        "h": 60,
+        "anchorX": 51.8,
+        "anchorY": 39.8
+      },
+      {
+        "file": "rock_snow_4.webp",
+        "w": 108,
+        "h": 60,
+        "anchorX": 55.5,
+        "anchorY": 30
+      },
+      {
+        "file": "rock_snow_5.webp",
+        "w": 125,
+        "h": 79,
+        "anchorX": 64.5,
+        "anchorY": 58.5
+      },
+      {
+        "file": "rock_snow_6.webp",
+        "w": 83,
+        "h": 68,
+        "anchorX": 34.5,
+        "anchorY": 49.5
+      },
+      {
+        "file": "rock_snow_7.webp",
+        "w": 83,
+        "h": 74,
+        "anchorX": 47.3,
+        "anchorY": 51
+      },
+      {
+        "file": "rock_snow_8.webp",
+        "w": 98,
+        "h": 62,
+        "anchorX": 46.5,
+        "anchorY": 48
+      },
+      {
+        "file": "rock_snow_9.webp",
+        "w": 85,
+        "h": 66,
+        "anchorX": 42.8,
+        "anchorY": 51
+      },
+      {
+        "file": "rock_snow_10.webp",
+        "w": 88,
+        "h": 67,
+        "anchorX": 40.5,
+        "anchorY": 50.3
+      },
+      {
+        "file": "rock_snow_11.webp",
+        "w": 86,
+        "h": 66,
+        "anchorX": 36,
+        "anchorY": 48.8
+      }
+    ]
+  },
+  "rock_sea1": {
+    "w": 63,
+    "h": 41,
+    "anchorX": 37.5,
+    "anchorY": 22.5
+  },
+  "rock_sea2": {
+    "frames": [
+      {
+        "file": "rock_sea2_0.webp",
+        "w": 89,
+        "h": 47,
+        "anchorX": 42.8,
+        "anchorY": 33
+      },
+      {
+        "file": "rock_sea2_1.webp",
+        "w": 89,
+        "h": 40,
+        "anchorX": 39,
+        "anchorY": 31.5
+      },
+      {
+        "file": "rock_sea2_2.webp",
+        "w": 78,
+        "h": 45,
+        "anchorX": 39,
+        "anchorY": 33
+      },
+      {
+        "file": "rock_sea2_3.webp",
+        "w": 78,
+        "h": 55,
+        "anchorX": 33.8,
+        "anchorY": 35.3
+      },
+      {
+        "file": "rock_sea2_4.webp",
+        "w": 79,
+        "h": 52,
+        "anchorX": 39,
+        "anchorY": 32.3
+      },
+      {
+        "file": "rock_sea2_5.webp",
+        "w": 92,
+        "h": 41,
+        "anchorX": 48,
+        "anchorY": 24
+      }
+    ]
+  },
+  "broken_cart": {
+    "w": 83,
+    "h": 65,
+    "anchorX": 37.5,
+    "anchorY": 32.3
+  },
+  "well": {
+    "w": 44,
+    "h": 35,
+    "anchorX": 16.5,
+    "anchorY": 27.8
+  },
+  "fountain": {
+    "w": 61,
+    "h": 60,
+    "anchorX": 30,
+    "anchorY": 44.3
+  },
+  "pagoda_d": {
+    "w": 164,
+    "h": 236,
+    "anchorX": 81.8,
+    "anchorY": 195
+  },
+  "garden_pavilion": {
+    "w": 105,
+    "h": 104,
+    "anchorX": 52.5,
+    "anchorY": 81.8
+  },
+  "asian_market_stalls": {
+    "w": 65,
+    "h": 71,
+    "anchorX": 32.3,
+    "anchorY": 54.8
+  },
+  "old_stone_head": {
+    "w": 82,
+    "h": 50,
+    "anchorX": 40.5,
+    "anchorY": 25.5
+  },
+  "roman_ruins": {
+    "w": 145,
+    "h": 99,
+    "anchorX": 72,
+    "anchorY": 69.8
+  },
+  "stelae_a": {
+    "w": 160,
+    "h": 376,
+    "anchorX": 81.8,
+    "anchorY": 339
+  },
+  "stelae_b": {
+    "w": 61,
+    "h": 175,
+    "anchorX": 26.3,
+    "anchorY": 161.3
+  },
+  "stelae_c": {
+    "w": 82,
+    "h": 191,
+    "anchorX": 45,
+    "anchorY": 172.5
+  },
+  "trowulan_gate": {
+    "w": 148,
+    "h": 235,
+    "anchorX": 73.5,
+    "anchorY": 201
+  },
+  "stupa": {
+    "w": 111,
+    "h": 114,
+    "anchorX": 60,
+    "anchorY": 86.3
+  },
+  "pagoda_a": {
+    "w": 159,
+    "h": 262,
+    "anchorX": 80.3,
+    "anchorY": 232.5
+  },
+  "pagoda_b": {
+    "w": 159,
+    "h": 205,
+    "anchorX": 77.3,
+    "anchorY": 174
+  },
+  "pagoda_c": {
+    "w": 96,
+    "h": 108,
+    "anchorX": 48,
+    "anchorY": 84.8
+  },
+  "pagoda_e": {
+    "w": 134,
+    "h": 302,
+    "anchorX": 68.3,
+    "anchorY": 267
+  },
+  "paifang_gate": {
+    "w": 153,
+    "h": 160,
+    "anchorX": 76.5,
+    "anchorY": 128.3
+  },
+  "indian_ruins": {
+    "w": 102,
+    "h": 77,
+    "anchorX": 69.8,
+    "anchorY": 51.8
+  },
+  "svan_tower": {
+    "w": 86,
+    "h": 220,
+    "anchorX": 44.3,
+    "anchorY": 198.8
+  },
+  "chapel": {
+    "w": 123,
+    "h": 194,
+    "anchorX": 63.8,
+    "anchorY": 166.5
+  },
+  "castle_ruins": {
+    "w": 300,
+    "h": 358,
+    "anchorX": 150.8,
+    "anchorY": 285.8
+  },
+  "church_ruins": {
+    "w": 229,
+    "h": 257,
+    "anchorX": 117.8,
+    "anchorY": 202.5
+  },
+  "burned_building_b": {
+    "w": 239,
+    "h": 197,
+    "anchorX": 120.8,
+    "anchorY": 144
+  },
+  "burned_building_c": {
+    "w": 231,
+    "h": 200,
+    "anchorX": 117,
+    "anchorY": 141.8
+  },
+  "burned_building_d": {
+    "w": 233,
+    "h": 195,
+    "anchorX": 116.3,
+    "anchorY": 137.3
+  },
+  "burned_building_e": {
+    "w": 239,
+    "h": 212,
+    "anchorX": 117,
+    "anchorY": 155.3
+  },
+  "burned_building_achaemenid": {
+    "w": 156,
+    "h": 119,
+    "anchorX": 82.5,
+    "anchorY": 78
+  },
+  "burned_building_greek": {
+    "w": 149,
+    "h": 136,
+    "anchorX": 72.8,
+    "anchorY": 96.8
+  },
+  "burned_building_thracian": {
+    "w": 151,
+    "h": 123,
+    "anchorX": 76.5,
+    "anchorY": 87
+  },
+  "burned_building_puru": {
+    "w": 128,
+    "h": 108,
+    "anchorX": 66,
+    "anchorY": 74.3
+  },
+  "huabiao_totem": {
+    "w": 30,
+    "h": 98,
+    "anchorX": 15,
+    "anchorY": 89.3
+  },
+  "que_tower": {
+    "w": 55,
+    "h": 81,
+    "anchorX": 23.3,
+    "anchorY": 70.5
+  },
+  "mesopotamian_pillars": {
+    "w": 26,
+    "h": 77,
+    "anchorX": 13.5,
+    "anchorY": 72.8
+  },
+  "mesopotamian_garden": {
+    "w": 74,
+    "h": 65,
+    "anchorX": 36.8,
+    "anchorY": 45.8
+  },
+  "archaic_fence": {
+    "w": 41,
+    "h": 50,
+    "anchorX": 36.8,
+    "anchorY": 31.5
+  },
+  "mesopotamian_ruins": {
+    "w": 68,
+    "h": 58,
+    "anchorX": 32.3,
+    "anchorY": 46.5
+  },
+  "tholos_shrine": {
+    "w": 80,
+    "h": 89,
+    "anchorX": 40.5,
+    "anchorY": 69.8
+  },
+  "beached_whale": {
+    "w": 142,
+    "h": 92,
+    "anchorX": 87,
+    "anchorY": 46.5
+  },
+  "puru_ruins": {
+    "w": 76,
+    "h": 76,
+    "anchorX": 37.5,
+    "anchorY": 60
+  },
+  "fountain_antiquity": {
+    "w": 51,
+    "h": 53,
+    "anchorX": 25.5,
+    "anchorY": 39
+  },
+  "theatre": {
+    "w": 362,
+    "h": 200,
+    "anchorX": 180.8,
+    "anchorY": 108.8
+  },
+  "panda_rock": {
+    "w": 137,
+    "h": 117,
+    "anchorX": 65.3,
+    "anchorY": 80.3
+  },
+  "haystack": {
+    "w": 36,
+    "h": 23,
+    "anchorX": 14.3,
+    "anchorY": 15.8
+  },
+  "buddha_a": {
+    "w": 174,
+    "h": 203,
+    "anchorX": 58.5,
+    "anchorY": 148.5
+  },
+  "buddha_b": {
+    "w": 230,
+    "h": 219,
+    "anchorX": 128.3,
+    "anchorY": 167.3
+  },
+  "buddha_c": {
+    "w": 72,
+    "h": 100,
+    "anchorX": 35.3,
+    "anchorY": 82.5
+  },
+  "buddha_d": {
+    "w": 65,
+    "h": 123,
+    "anchorX": 34.5,
+    "anchorY": 111
+  },
+  "nubian_pyramid": {
+    "w": 176,
+    "h": 152,
+    "anchorX": 92.3,
+    "anchorY": 111.8
+  },
+  "temple_ruin": {
+    "w": 232,
+    "h": 146,
+    "anchorX": 118.5,
+    "anchorY": 88.5
+  },
+  "rekhadeul_temple": {
+    "w": 136,
+    "h": 223,
+    "anchorX": 69,
+    "anchorY": 193.5
+  },
+  "medi_ruins": {
+    "w": 46,
+    "h": 52,
+    "anchorX": 21,
+    "anchorY": 40.5
+  },
+  "medi_courtyard_wall": {
+    "w": 45,
+    "h": 51,
+    "anchorX": 39,
+    "anchorY": 31.5
+  },
+  "garden_hedge": {
+    "w": 46,
+    "h": 30,
+    "anchorX": 36,
+    "anchorY": 13.5
+  },
+  "howler_monkey": {
+    "w": 146,
+    "h": 128,
+    "anchorX": 72.8,
+    "anchorY": 94.5
+  }
+}

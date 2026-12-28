@@ -43,12 +43,15 @@ const AOE2_DIR = findAoE2Dir();
 const TERRAIN_SRC = path.join(AOE2_DIR, "resources", "_common", "terrain", "textures", "2x");
 const GFX_SRC = path.join(AOE2_DIR, "resources", "_common", "drs", "graphics");
 
-const TERRAIN_OUT = path.join(ROOT, "public", "terrain");
-const RES_OUT = path.join(ROOT, "public", "resources");
-const CLIFF_OUT = path.join(ROOT, "public", "cliffs");
-const OBS_OUT = path.join(ROOT, "public", "obstacles");
+const ASSETS_OUT = path.join(ROOT, "public", "assets");
+const TERRAIN_OUT = path.join(ASSETS_OUT, "terrain");
+const RES_OUT = path.join(ASSETS_OUT, "resources");
+const TREES_OUT = path.join(ASSETS_OUT, "trees");
+const ANIMALS_OUT = path.join(ASSETS_OUT, "animals");
+const CLIFF_OUT = path.join(ASSETS_OUT, "cliffs");
+const OBS_OUT = path.join(ASSETS_OUT, "obstacles");
 
-for (const dir of [TERRAIN_OUT, RES_OUT, CLIFF_OUT, OBS_OUT]) {
+for (const dir of [TERRAIN_OUT, RES_OUT, TREES_OUT, ANIMALS_OUT, CLIFF_OUT, OBS_OUT]) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
@@ -422,13 +425,36 @@ const resourceSpecs = {
   relic: "u_misc_relic_x1.sld",
 };
 const resManifest = {};
+let resCount = 0;
+let resBytes = 0;
 for (const [key, fname] of Object.entries(resourceSpecs)) {
-  const fr = decodeSLD(path.join(GFX_SRC, fname), 1)[0];
-  fs.writeFileSync(path.join(RES_OUT, `${key}.webp`), await encodeWebP(fr.rgba, fr.w, fr.h, 90));
-  resManifest[key] = { w: fr.w, h: fr.h, anchorX: fr.anchorX, anchorY: fr.anchorY };
+  const maxFrames = key === "relic" ? 1 : 999;
+  const frames = decodeSLD(path.join(GFX_SRC, fname), maxFrames);
+  const valid = frames.filter((fr) => !(fr.w <= 1 && fr.h <= 1 && fr.rgba[3] === 0));
+  if (!valid.length) continue;
+  if (valid.length === 1) {
+    const fr = valid[0];
+    const webp = await encodeWebP(fr.rgba, fr.w, fr.h, 90);
+    fs.writeFileSync(path.join(RES_OUT, `${key}.webp`), webp);
+    resManifest[key] = { w: fr.w, h: fr.h, anchorX: fr.anchorX, anchorY: fr.anchorY };
+    resCount++;
+    resBytes += webp.length;
+  } else {
+    const list = [];
+    for (let idx = 0; idx < valid.length; idx++) {
+      const fr = valid[idx];
+      const file = `${key}_${idx}.webp`;
+      const webp = await encodeWebP(fr.rgba, fr.w, fr.h, 90);
+      fs.writeFileSync(path.join(RES_OUT, file), webp);
+      list.push({ file, w: fr.w, h: fr.h, anchorX: fr.anchorX, anchorY: fr.anchorY });
+      resCount++;
+      resBytes += webp.length;
+    }
+    resManifest[key] = { frames: list };
+  }
 }
 fs.writeFileSync(path.join(RES_OUT, "manifest.json"), JSON.stringify(resManifest, null, 2));
-console.log(`Resources: ${Object.keys(resourceSpecs).length} WebP sprites`);
+console.log(`Resources: ${Object.keys(resManifest).length} types, ${resCount} WebP sprites (${(resBytes / 1024).toFixed(0)} KB)`);
 
 // ── 3. Tree species atlas (35 species × up to 4 frames at 0.75× scale) ──────
 const treeSpecs = {
@@ -472,7 +498,6 @@ const treeSpecs = {
 const treeItems = [];
 const treeGroups = {};
 const TREE_SCALE = 0.75;
-const TREES_OUT = path.join(RES_OUT, "trees");
 fs.mkdirSync(TREES_OUT, { recursive: true });
 // Clean up old monolithic atlas if present
 for (const old of ["trees.png", "trees.json"]) {
@@ -666,23 +691,38 @@ for (const [key, fname] of Object.entries(obsSpecs)) {
     console.warn(`  [obstacle] missing ${fname}`);
     continue;
   }
-  const decoded = decodeSLD(full, 1, OBS_SCALE);
-  if (!decoded.length) {
+  const maxFrames = key.startsWith("rock_") || key.startsWith("mountain_") ? 999 : 1;
+  const decoded = decodeSLD(full, maxFrames, OBS_SCALE);
+  const valid = decoded.filter((fr) => !(fr.w <= 1 && fr.h <= 1 && fr.rgba[3] === 0));
+  if (!valid.length) {
     console.warn(`  [obstacle] skipping empty frame ${fname}`);
     continue;
   }
-  const fr = decoded[0];
-  const webp = await encodeWebP(fr.rgba, fr.w, fr.h, 90);
-  fs.writeFileSync(path.join(OBS_OUT, `${key}.webp`), webp);
-  obsManifest[key] = { w: fr.w, h: fr.h, anchorX: fr.anchorX, anchorY: fr.anchorY };
-  obsCount++;
-  obsBytes += webp.length;
+  if (valid.length === 1) {
+    const fr = valid[0];
+    const webp = await encodeWebP(fr.rgba, fr.w, fr.h, 90);
+    fs.writeFileSync(path.join(OBS_OUT, `${key}.webp`), webp);
+    obsManifest[key] = { w: fr.w, h: fr.h, anchorX: fr.anchorX, anchorY: fr.anchorY };
+    obsCount++;
+    obsBytes += webp.length;
+  } else {
+    const list = [];
+    for (let idx = 0; idx < valid.length; idx++) {
+      const fr = valid[idx];
+      const file = `${key}_${idx}.webp`;
+      const webp = await encodeWebP(fr.rgba, fr.w, fr.h, 90);
+      fs.writeFileSync(path.join(OBS_OUT, file), webp);
+      list.push({ file, w: fr.w, h: fr.h, anchorX: fr.anchorX, anchorY: fr.anchorY });
+      obsCount++;
+      obsBytes += webp.length;
+    }
+    obsManifest[key] = { frames: list };
+  }
 }
 fs.writeFileSync(path.join(OBS_OUT, "manifest.json"), JSON.stringify(obsManifest, null, 2));
 console.log(`Obstacles: ${obsCount} individual WebPs (${(obsBytes / 1024 / 1024).toFixed(2)} MB)`);
 
 // ── 6. Animals & fish (1 idle frame per species, 1× WebP q90) ───────────────
-const ANIMALS_OUT = path.join(RES_OUT, "animals");
 fs.mkdirSync(ANIMALS_OUT, { recursive: true });
 clearOldPngs(ANIMALS_OUT);
 
@@ -807,10 +847,12 @@ function hashDir(absDir, urlPrefix) {
     }
   }
 }
-hashDir(TERRAIN_OUT, "terrain");
-hashDir(RES_OUT, "resources");
-hashDir(CLIFF_OUT, "cliffs");
-hashDir(OBS_OUT, "obstacles");
+hashDir(TERRAIN_OUT, "assets/terrain");
+hashDir(RES_OUT, "assets/resources");
+hashDir(TREES_OUT, "assets/trees");
+hashDir(ANIMALS_OUT, "assets/animals");
+hashDir(CLIFF_OUT, "assets/cliffs");
+hashDir(OBS_OUT, "assets/obstacles");
 
 const hashEntries = Object.entries(hashes)
   .sort(([a], [b]) => a.localeCompare(b))

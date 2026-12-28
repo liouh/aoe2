@@ -19,7 +19,7 @@ function loadTextureImage(name: string): Promise<HTMLImageElement | null> {
     img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = withAssetVersion(`terrain/${name}.webp`);
+    img.src = withAssetVersion(`assets/terrain/${name}.webp`);
   });
   imageCache.set(name, promise);
   return promise;
@@ -87,6 +87,7 @@ uniform sampler2D uTiles;
 uniform sampler2D uOverlay;
 uniform vec2 uSize;
 uniform float uWet[${count}];
+uniform float uRoad[${count}];
 
 in vec2 vMap;
 in vec3 vNormal;
@@ -139,15 +140,6 @@ void main() {
     overlayKind(i + vec2(0.0, 1.0)),
     overlayKind(i + vec2(1.0, 1.0))
   );
-  // Use each tile's overlay layer when present so seams between an overlay tile
-  // and a matching base tile (e.g. snow-on-grass next to snow) share the same ID.
-  vec4 id = vec4(
-    ovId.x < 254.5 ? ovId.x : baseId.x,
-    ovId.y < 254.5 ? ovId.y : baseId.y,
-    ovId.z < 254.5 ? ovId.z : baseId.z,
-    ovId.w < 254.5 ? ovId.w : baseId.w
-  );
-
   vec2 dx = dFdx(vMap) / 10.0;
   vec2 dy = dFdy(vMap) / 10.0;
 
@@ -159,22 +151,47 @@ void main() {
   );
   float water = dot(near, depth);
 
+  // 1. Sample base terrain with ragged noise-blended borders
   vec3 sum = vec3(0.0);
   float total = 0.0;
   for (int k = 0; k < 4; k++) {
-    float share = dot(near, vec4(equal(id, vec4(id[k]))));
-    vec2 shift = vec2(id[k] * 17.3, id[k] * 5.1);
+    float share = dot(near, vec4(equal(baseId, vec4(baseId[k]))));
+    vec2 shift = vec2(baseId[k] * 17.3, baseId[k] * 5.1);
     float rough = 0.55 * noise(vMap * 2.3 + shift)
                 + 0.30 * noise(vMap * 6.0 + shift)
                 + 0.15 * noise(vMap * 17.0 + shift);
     float w = near[k] / max(share, 0.001) * pow(share * (0.35 + rough * 1.3), 5.0);
-    sum += textureGrad(uArt, vec3(vMap / 10.0, id[k]), dx, dy).rgb * w;
+    sum += textureGrad(uArt, vec3(vMap / 10.0, baseId[k]), dx, dy).rgb * w;
     total += w;
   }
 
   vec3 ground = sum / max(total, 1e-9);
 
-  // Match AoE2:DE's upper-left sun (~10:30 o'clock, casting shadows toward lower-right).
+  // 2. Blend secondary terrain layer overlay (50% land, 30% water, 80% roads)
+  vec3 ovSum = vec3(0.0);
+  float ovTotal = 0.0;
+  float ovCov = 0.0;
+  float ovRoad = 0.0;
+  for (int k = 0; k < 4; k++) {
+    if (ovId[k] >= 254.5) continue;
+    float share = dot(near, vec4(equal(ovId, vec4(ovId[k]))));
+    vec2 shift = vec2(ovId[k] * 17.3 + 41.7, ovId[k] * 5.1 + 19.3);
+    float rough = 0.55 * noise(vMap * 2.3 + shift)
+                + 0.30 * noise(vMap * 6.0 + shift)
+                + 0.15 * noise(vMap * 17.0 + shift);
+    float w = near[k] / max(share, 0.001) * pow(share * (0.35 + rough * 1.3), 5.0);
+    ovSum += textureGrad(uArt, vec3(vMap / 10.0, ovId[k]), dx, dy).rgb * w;
+    ovTotal += w;
+    ovCov += near[k];
+    ovRoad += near[k] * uRoad[int(ovId[k])];
+  }
+  if (ovTotal > 0.0) {
+    float roadFrac = clamp(ovRoad / max(ovCov, 0.001), 0.0, 1.0);
+    float strength = mix(mix(0.50, 0.30, clamp(water, 0.0, 1.0)), 0.80, roadFrac);
+    ground = mix(ground, ovSum / ovTotal, clamp(ovCov, 0.0, 1.0) * strength);
+  }
+
+  // Sun positioned to the right (~3 o'clock / screen-right).
   vec3 sun = normalize(vec3(0.6, 1.0, 0.6));
   vec3 n = normalize(vNormal);
   float light = clamp(1.0 + (dot(n, sun) / sun.y - 1.0) * 1.15, 0.55, 1.32);
@@ -420,6 +437,10 @@ export async function renderRealisticTerrain(
   gl.uniform1fv(
     gl.getUniformLocation(prog, "uWet"),
     new Float32Array(uniqueNames.map(getTerrainWaterDepth))
+  );
+  gl.uniform1fv(
+    gl.getUniformLocation(prog, "uRoad"),
+    new Float32Array(uniqueNames.map((n) => (/^g_(rd|sr)/.test(n) ? 1.0 : 0.0)))
   );
 
   gl.clearColor(0, 0, 0, 0);

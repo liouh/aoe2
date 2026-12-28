@@ -1,0 +1,274 @@
+{
+  "gold": {
+    "frames": [
+      {
+        "file": "gold_0.webp",
+        "w": 80,
+        "h": 43,
+        "anchorX": 44,
+        "anchorY": 24
+      },
+      {
+        "file": "gold_1.webp",
+        "w": 87,
+        "h": 44,
+        "anchorX": 44,
+        "anchorY": 23
+      },
+      {
+        "file": "gold_2.webp",
+        "w": 80,
+        "h": 52,
+        "anchorX": 37,
+        "anchorY": 27
+      },
+      {
+        "file": "gold_3.webp",
+        "w": 82,
+        "h": 47,
+        "anchorX": 43,
+        "anchorY": 26
+      },
+      {
+        "file": "gold_4.webp",
+        "w": 86,
+        "h": 47,
+        "anchorX": 41,
+        "anchorY": 25
+      },
+      {
+        "file": "gold_5.webp",
+        "w": 75,
+        "h": 44,
+        "anchorX": 41,
+        "anchorY": 26
+      },
+      {
+        "file": "gold_6.webp",
+        "w": 80,
+        "h": 43,
+        "anchorX": 44,
+        "anchorY": 20
+      }
+    ]
+  },
+  "oysters": {
+    "frames": [
+      {
+        "file": "oysters_0.webp",
+        "w": 88,
+        "h": 49,
+        "anchorX": 47,
+        "anchorY": 26
+      },
+      {
+        "file": "oysters_1.webp",
+        "w": 78,
+        "h": 46,
+        "anchorX": 39,
+        "anchorY": 27
+      },
+      {
+        "file": "oysters_2.webp",
+        "w": 79,
+        "h": 48,
+        "anchorX": 39,
+        "anchorY": 27
+      },
+      {
+        "file": "oysters_3.webp",
+        "w": 80,
+        "h": 47,
+        "anchorX": 41,
+        "anchorY": 25
+      }
+    ]
+  },
+  "stone": {
+    "frames": [
+      {
+        "file": "stone_0.webp",
+        "w": 82,
+        "h": 35,
+        "anchorX": 44,
+        "anchorY": 20
+      },
+      {
+        "file": "stone_1.webp",
+        "w": 79,
+        "h": 47,
+        "anchorX": 38,
+        "anchorY": 25
+      },
+      {
+        "file": "stone_2.webp",
+        "w": 79,
+        "h": 49,
+        "anchorX": 44,
+        "anchorY": 28
+      },
+      {
+        "file": "stone_3.webp",
+        "w": 74,
+        "h": 42,
+        "anchorX": 40,
+        "anchorY": 21
+      },
+      {
+        "file": "stone_4.webp",
+        "w": 73,
+        "h": 50,
+        "anchorX": 37,
+        "anchorY": 28
+      },
+      {
+        "file": "stone_5.webp",
+        "w": 76,
+        "h": 42,
+        "anchorX": 36,
+        "anchorY": 21
+      },
+      {
+        "file": "stone_6.webp",
+        "w": 79,
+        "h": 46,
+        "anchorX": 38,
+        "anchorY": 25
+      }
+    ]
+  },
+  "forage": {
+    "frames": [
+      {
+        "file": "forage_0.webp",
+        "w": 82,
+        "h": 52,
+        "anchorX": 45,
+        "anchorY": 37
+      },
+      {
+        "file": "forage_1.webp",
+        "w": 101,
+        "h": 47,
+        "anchorX": 49,
+        "anchorY": 34
+      },
+      {
+        "file": "forage_2.webp",
+        "w": 81,
+        "h": 69,
+        "anchorX": 46,
+        "anchorY": 43
+      },
+      {
+        "file": "forage_3.webp",
+        "w": 103,
+        "h": 59,
+        "anchorX": 49,
+        "anchorY": 43
+      }
+    ]
+  },
+  "forage_fruit": {
+    "frames": [
+      {
+        "file": "forage_fruit_0.webp",
+        "w": 81,
+        "h": 71,
+        "anchorX": 44,
+        "anchorY": 56
+      },
+      {
+        "file": "forage_fruit_1.webp",
+        "w": 101,
+        "h": 66,
+        "anchorX": 49,
+        "anchorY": 54
+      },
+      {
+        "file": "forage_fruit_2.webp",
+        "w": 81,
+        "h": 85,
+        "anchorX": 46,
+        "anchorY": 61
+      },
+      {
+        "file": "forage_fruit_3.webp",
+        "w": 102,
+        "h": 74,
+        "anchorX": 48,
+        "anchorY": 58
+      }
+    ]
+  },
+  "forage_papaya": {
+    "frames": [
+      {
+        "file": "forage_papaya_0.webp",
+        "w": 83,
+        "h": 68,
+        "anchorX": 41,
+        "anchorY": 67
+      },
+      {
+        "file": "forage_papaya_1.webp",
+        "w": 84,
+        "h": 77,
+        "anchorX": 42,
+        "anchorY": 76
+      },
+      {
+        "file": "forage_papaya_2.webp",
+        "w": 82,
+        "h": 68,
+        "anchorX": 43,
+        "anchorY": 67
+      },
+      {
+        "file": "forage_papaya_3.webp",
+        "w": 83,
+        "h": 83,
+        "anchorX": 41,
+        "anchorY": 79
+      }
+    ]
+  },
+  "forage_pineapple": {
+    "frames": [
+      {
+        "file": "forage_pineapple_0.webp",
+        "w": 75,
+        "h": 69,
+        "anchorX": 40,
+        "anchorY": 53
+      },
+      {
+        "file": "forage_pineapple_1.webp",
+        "w": 104,
+        "h": 86,
+        "anchorX": 55,
+        "anchorY": 55
+      },
+      {
+        "file": "forage_pineapple_2.webp",
+        "w": 89,
+        "h": 99,
+        "anchorX": 42,
+        "anchorY": 63
+      },
+      {
+        "file": "forage_pineapple_3.webp",
+        "w": 114,
+        "h": 92,
+        "anchorX": 49,
+        "anchorY": 64
+      }
+    ]
+  },
+  "relic": {
+    "w": 24,
+    "h": 43,
+    "anchorX": 12,
+    "anchorY": 37
+  }
+}
