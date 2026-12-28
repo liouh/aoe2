@@ -208,7 +208,8 @@ let cliffManifestPromise: Promise<CliffManifest | null> | null = null;
 const cliffSheetCache = new Map<CliffBiome, Promise<HTMLImageElement | null>>();
 let obstacleManifestPromise: Promise<{ scale: number; manifest: Record<string, SpriteMeta> } | null> | null = null;
 const obstacleImageCache = new Map<string, Promise<HTMLImageElement | null>>();
-let resourceSpritesPromise: Promise<Partial<Record<ResourceKey, SpriteMeta & { img: HTMLImageElement }>> | null> | null = null;
+let resourceManifestPromise: Promise<Partial<Record<ResourceKey, SpriteMeta>> | null> | null = null;
+const resourceImageCache = new Map<ResourceKey, Promise<HTMLImageElement | null>>();
 let treeManifestPromise: Promise<{ scale: number; groups: Record<string, TreeFileMeta[]> } | null> | null = null;
 const treeImageCache = new Map<string, Promise<HTMLImageElement | null>>();
 let animalManifestPromise: Promise<Record<string, SpriteMeta> | null> | null = null;
@@ -268,31 +269,20 @@ function loadObstacleImage(key: string): Promise<HTMLImageElement | null> {
   return p;
 }
 
-function loadResourceSprites(): Promise<Partial<Record<ResourceKey, SpriteMeta & { img: HTMLImageElement }>> | null> {
-  if (resourceSpritesPromise) return resourceSpritesPromise;
-  resourceSpritesPromise = (async () => {
-    try {
-      const res = await fetch(withAssetVersion("resources/manifest.json"));
-      if (!res.ok) return null;
-      const manifest = (await res.json()) as Record<ResourceKey, SpriteMeta>;
-      const entries = await Promise.all(
-        RESOURCE_KEYS.map(async (key) => {
-          const meta = manifest[key];
-          if (!meta) return null;
-          const img = await loadImage(`resources/${key}.webp`);
-          return img ? ([key, { ...meta, img }] as const) : null;
-        })
-      );
-      const loaded: Partial<Record<ResourceKey, SpriteMeta & { img: HTMLImageElement }>> = {};
-      for (const e of entries) {
-        if (e) loaded[e[0]] = e[1];
-      }
-      return loaded;
-    } catch {
-      return null;
-    }
-  })();
-  return resourceSpritesPromise;
+function loadResourceManifest(): Promise<Partial<Record<ResourceKey, SpriteMeta>> | null> {
+  if (resourceManifestPromise) return resourceManifestPromise;
+  resourceManifestPromise = fetch(withAssetVersion("resources/manifest.json"))
+    .then((r) => (r.ok ? (r.json() as Promise<Partial<Record<ResourceKey, SpriteMeta>>>) : null))
+    .catch(() => null);
+  return resourceManifestPromise;
+}
+
+function loadResourceImage(key: ResourceKey): Promise<HTMLImageElement | null> {
+  const existing = resourceImageCache.get(key);
+  if (existing) return existing;
+  const p = loadImage(`resources/${key}.webp`);
+  resourceImageCache.set(key, p);
+  return p;
 }
 
 function loadTreeManifest() {
@@ -585,22 +575,33 @@ export async function renderRealisticObjects(opts: {
   const needTrees = items.some((i) => i.kind === "tree");
   const needAnimals = items.some((i) => i.kind === "animal");
 
-  const [cliffManifest, obstacleManifest, resourceSprites, treeManifest, animalManifest] = await Promise.all([
+  const [cliffManifest, obstacleManifest, resourceManifest, treeManifest, animalManifest] = await Promise.all([
     needCliffs ? loadCliffManifest() : Promise.resolve(null),
     needObs ? loadObstacleManifest() : Promise.resolve(null),
-    needRes ? loadResourceSprites() : Promise.resolve(null),
+    needRes ? loadResourceManifest() : Promise.resolve(null),
     needTrees ? loadTreeManifest() : Promise.resolve(null),
     needAnimals ? loadAnimalManifest() : Promise.resolve(null),
   ]);
   if (isCancelled?.()) return null;
 
-  // Load ONLY the cliff sheets, obstacle PNGs, tree PNGs, and animal WebPs actually used on this map
+  // Load ONLY the cliff sheets, obstacle WebPs, resource WebPs, tree WebPs, and animal WebPs actually used on this map
   const cliffSheets = new Map<CliffBiome, HTMLImageElement>();
   const obsImages = new Map<string, HTMLImageElement>();
+  const resImages = new Map<ResourceKey, HTMLImageElement>();
   const treeImages = new Map<string, HTMLImageElement>();
   const animalImages = new Map<string, HTMLImageElement>();
 
   const loadTasks: Promise<void>[] = [];
+  if (needRes && resourceManifest) {
+    const resKeys = [...new Set(items.flatMap((i) => (i.kind === "resource" ? [i.key] : [])))];
+    loadTasks.push(
+      Promise.all(resKeys.map(async (k) => {
+        if (!resourceManifest[k]) return;
+        const img = await loadResourceImage(k);
+        if (img) resImages.set(k, img);
+      })).then(() => { })
+    );
+  }
   if (needCliffs && cliffManifest) {
     const biomes = [...new Set(items.flatMap((i) => (i.kind === "cliff" ? [i.biome] : [])))];
     loadTasks.push(
@@ -827,13 +828,14 @@ export async function renderRealisticObjects(opts: {
         fr.h * treeScale
       );
     } else if (item.kind === "resource") {
-      const sp = resourceSprites?.[item.key];
-      if (!sp) {
+      const sp = resourceManifest?.[item.key];
+      const img = resImages.get(item.key);
+      if (!sp || !img) {
         drawTileBlock(item.x + 0.5, item.y + 0.5, 1, 1, RESOURCE_FALLBACK_COLORS[item.key]);
         continue;
       }
       const s = cliffScale * item.scaleMul;
-      ctx.drawImage(sp.img, item.sx - sp.anchorX * s, item.sy - sp.anchorY * s, sp.w * s, sp.h * s);
+      ctx.drawImage(img, item.sx - sp.anchorX * s, item.sy - sp.anchorY * s, sp.w * s, sp.h * s);
     } else if (item.kind === "animal") {
       const fr = animalManifest?.[item.key];
       const img = animalImages.get(item.key);
