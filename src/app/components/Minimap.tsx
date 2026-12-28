@@ -28,8 +28,8 @@ const MINIMAP_ICON_SIZE_MIN_MOBILE = 16;
 const MINIMAP_ICON_SIZE_MIN_DESKTOP = 24;
 const MINIMAP_ICON_SCALE_FACTOR = 2.4;
 const MINIMAP_LANDMARK_ICON_BORDER_WIDTH = 16;
-const MINIMAP_KING_ICON_SCALE = 0.8;
-const MINIMAP_KING_LANDMARK_CENTER_Y_OFFSET = 0.22;
+const MINIMAP_LANDMARK_ICON_ANCHOR_Y = 0.8;
+const MINIMAP_KING_ICON_SCALE = 0.85;
 
 const MINIMAP_EMOJI_SCALE = 0.2;
 const MINIMAP_EMOJI_ALPHA = 0.9;
@@ -1982,7 +1982,7 @@ export function Minimap({
             const color = getPlayerColor(event.playerId);
             const outline = getPlayerOutline(event.playerId);
             context.save();
-            context.translate(center.x - iconSize / 2, center.y - iconSize * 0.8);
+            context.translate(center.x - iconSize / 2, center.y - iconSize * MINIMAP_LANDMARK_ICON_ANCHOR_Y);
             context.scale(iconSize / 100, iconSize / 100);
             context.fillStyle = color;
             context.lineWidth = MINIMAP_LANDMARK_ICON_BORDER_WIDTH;
@@ -2195,10 +2195,10 @@ export function Minimap({
             centerPos = toCanvas(kx, ky);
           }
 
-          if (isLandmark && showLandmarkIcons) {
+          if (isLandmark) {
             centerPos = {
               x: centerPos.x,
-              y: centerPos.y - landmarkBaseSize * MINIMAP_KING_LANDMARK_CENTER_Y_OFFSET,
+              y: centerPos.y - landmarkBaseSize * (MINIMAP_LANDMARK_ICON_ANCHOR_Y - 0.6),
             };
           }
 

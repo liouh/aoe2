@@ -1356,13 +1356,40 @@ export const extractKingTracks = (
     const preGarrisoned = initialGarrisonables.find(
       (b) => b.playerId === pid && Math.hypot(b.x - k.x, b.y - k.y) < 0.6
     );
+    const player = players.find((p) => p.id === pid);
+    const waypoints: Waypoint[] = [];
+    if (!preGarrisoned && player?.ai) {
+      // AoE2:DE AI Kings walk to their starting Castle (or TC / Tower if none) inside
+      // the deterministic simulation without emitting a replay Move/Order packet.
+      const owned = initialGarrisonables.filter((b) => b.playerId === pid);
+      const nearest = (list: typeof owned) =>
+        list.reduce<(typeof owned)[number] | undefined>((best, b) => {
+          if (!best) return b;
+          return Math.hypot(b.x - k.x, b.y - k.y) < Math.hypot(best.x - k.x, best.y - k.y) ? b : best;
+        }, undefined);
+      const castles = owned.filter((b) => getBuildingName(b.buildingTypeId).toLowerCase().includes("castle"));
+      const tcs = owned.filter((b) => getBuildingName(b.buildingTypeId).toLowerCase().includes("town center"));
+      const towers = owned.filter((b) => {
+        const n = getBuildingName(b.buildingTypeId).toLowerCase();
+        return n.includes("watch tower") || n.includes("guard tower") || n.includes("keep") || n.includes("donjon");
+      });
+      const target = nearest(tcs) ?? nearest(towers);
+      if (target) {
+        waypoints.push({
+          x: target.x,
+          y: target.y,
+          garrisonBuildingId: target.objectId,
+          garrisonBuildingTypeId: target.buildingTypeId,
+        });
+      }
+    }
     stateByKingId.set(k.object_id, {
       kingId: k.object_id,
       playerId: pid,
       x: preGarrisoned ? preGarrisoned.x : k.x,
       y: preGarrisoned ? preGarrisoned.y : k.y,
       t: 0,
-      waypoints: [],
+      waypoints,
       garrisonedBuildingId: preGarrisoned?.objectId,
       garrisonedBuildingTypeId: preGarrisoned?.buildingTypeId,
       segments: [],
@@ -1509,10 +1536,13 @@ export const extractKingTracks = (
       ) {
         const targetKing = stateByKingId.get(payload.target_id)!;
         advanceKingTo(targetKing, t);
-        if (targetKing.garrisonedBuildingId === undefined) {
-          targetKing.x = payload.x;
-          targetKing.y = payload.y;
-        }
+        // A unit can only be targeted directly by Interact while outside a building,
+        // so clear any stale garrison state (e.g. damage-driven AI auto-eject).
+        targetKing.garrisonedBuildingId = undefined;
+        targetKing.garrisonedBuildingTypeId = undefined;
+        targetKing.waypoints = [];
+        targetKing.x = payload.x;
+        targetKing.y = payload.y;
       }
 
       // Handle Ungarrison / Release
@@ -1571,6 +1601,37 @@ export const extractKingTracks = (
       }
 
       const parsedData = Array.isArray(payload.data) ? parseActionData(actionType, payload.data) : undefined;
+
+      // If a new building is placed overlapping a King's garrisoned building, the
+      // garrisoned building might have been destroyed — un-garrison the King so it
+      // doesn't falsely appear inside the newly built structure.
+      if (
+        actionType === "Build" &&
+        parsedData &&
+        "x" in parsedData &&
+        typeof parsedData.x === "number" &&
+        typeof parsedData.y === "number" &&
+        "buildingTypeId" in parsedData &&
+        typeof parsedData.buildingTypeId === "number"
+      ) {
+        const { w: bw, h: bh } = getBuildingFootprint(parsedData.buildingTypeId);
+        if (bw > 0 && bh > 0) {
+          for (const st of stateByKingId.values()) {
+            if (st.garrisonedBuildingId === undefined) continue;
+            const { w: gw, h: gh } =
+              st.garrisonedBuildingTypeId !== undefined
+                ? getBuildingFootprint(st.garrisonedBuildingTypeId)
+                : { w: 1, h: 1 };
+            const overlapX = Math.abs(parsedData.x - st.x) < (bw + Math.max(1, gw)) * 0.5;
+            const overlapY = Math.abs(parsedData.y - st.y) < (bh + Math.max(1, gh)) * 0.5;
+            if (overlapX && overlapY) {
+              advanceKingTo(st, t);
+              st.garrisonedBuildingId = undefined;
+              st.garrisonedBuildingTypeId = undefined;
+            }
+          }
+        }
+      }
       let unitIds: number[] | undefined;
       if (parsedData && "unitIds" in parsedData && Array.isArray(parsedData.unitIds) && parsedData.unitIds.length > 0) {
         unitIds = parsedData.unitIds;
