@@ -100,7 +100,7 @@ const VIEW_OPTIONS = [
     id: "classic",
     label: "Classic view",
     realistic: false,
-    layers: ["footprints", "icons", "kings", "resources", "terrain"],
+    layers: ["footprints", "icons", "kings", "relics", "resources", "terrain"],
   },
   {
     id: "default",
@@ -221,6 +221,7 @@ export function Minimap({
   const realisticObjectsCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const realisticObjectsKeyRef = useRef<string>("");
   const [realisticMode, setRealisticMode] = useState(true);
+  const [smallTrees, setSmallTrees] = useState(false);
   const [realisticProgress, setRealisticProgress] = useState<number | null>(null);
   const [realisticTerrainVersion, setRealisticTerrainVersion] = useState(0);
   const obstacleCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -443,14 +444,22 @@ export function Minimap({
           className="w-[100px]"
         />
       </div>
-      <Toggle
-        label={realisticProgress !== null ? `Realistic map (${realisticProgress}%)` : "Realistic map"}
-        checked={realisticMode}
-        onChange={setRealisticMode}
-        className="mt-1"
-      />
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <Toggle
+          label={realisticProgress !== null ? `Realistic map (${realisticProgress}%)` : "Realistic map"}
+          checked={realisticMode}
+          onChange={setRealisticMode}
+        />
+        {realisticMode && minimapViewFilters.includes("resources") && (
+          <Toggle
+            label="Small trees"
+            checked={smallTrees}
+            onChange={setSmallTrees}
+          />
+        )}
+      </div>
     </div>
-  ), [minimapViewOptions, minimapViewFilters, viewSelectOptions, currentViewId, realisticMode, realisticProgress]);
+  ), [minimapViewOptions, minimapViewFilters, viewSelectOptions, currentViewId, realisticMode, realisticProgress, smallTrees]);
 
   const fullscreenButton = (extraClass = "") => (
     <button
@@ -653,7 +662,8 @@ export function Minimap({
     if (!sizeX || !sizeY || !tiles || tiles.length < sizeX * sizeY) return;
 
     const needTerrain = !realisticTerrainCanvasRef.current;
-    const objectsKey = `${showObstacles ? 1 : 0}${showResources ? 1 : 0}${showRelics ? 1 : 0}${showAnimals ? 1 : 0}`;
+    const baseObjectsKey = `${showObstacles ? 1 : 0}${showResources ? 1 : 0}${showRelics ? 1 : 0}${showAnimals ? 1 : 0}`;
+    const objectsKey = `${baseObjectsKey}${smallTrees ? 1 : 0}`;
     const needObjects =
       (showObstacles || showResources || showRelics || showAnimals) &&
       (!realisticObjectsCanvasRef.current || realisticObjectsKeyRef.current !== objectsKey);
@@ -661,6 +671,15 @@ export function Minimap({
       setRealisticProgress(null);
       return;
     }
+
+    // When full trees are selected and not yet rendered, show a fast pass with small
+    // trees first so the map appears quickly, then swap in full trees once loaded.
+    const shouldPreloadSmall =
+      needObjects &&
+      !smallTrees &&
+      showResources &&
+      realisticObjectsKeyRef.current !== `${baseObjectsKey}1`;
+    const firstPassSmallTrees = smallTrees || shouldPreloadSmall;
 
     let cancelled = false;
     const terrainWidth = (sizeX + sizeY) * BASE_TERRAIN_SCALE * 0.5;
@@ -717,6 +736,7 @@ export function Minimap({
           showResources,
           showRelics,
           showAnimals,
+          smallTrees: firstPassSmallTrees,
           getPlayerColor,
           isCancelled: () => cancelled,
           onProgress: (loaded, total) => {
@@ -732,21 +752,62 @@ export function Minimap({
     // Commit realistic terrain and unified depth-sorted objects together in a single frame.
     void Promise.all(tasks).then(() => {
       if (cancelled) return;
-      setRealisticProgress(null);
       let changed = false;
       if (pending.terrain) { realisticTerrainCanvasRef.current = pending.terrain; changed = true; }
       if (needObjects) {
         realisticObjectsCanvasRef.current = pending.objects ?? null;
-        realisticObjectsKeyRef.current = objectsKey;
+        realisticObjectsKeyRef.current = `${baseObjectsKey}${firstPassSmallTrees ? 1 : 0}`;
         changed = true;
       }
       if (changed) setRealisticTerrainVersion((v) => v + 1);
+
+      if (!shouldPreloadSmall) {
+        setRealisticProgress(null);
+        return;
+      }
+
+      // Second pass: load full tree sprites in the background and swap them in.
+      progress.terrain = [0, 0];
+      progress.objects = [0, 0];
+      setRealisticProgress(0);
+      void renderRealisticObjects({
+        replay,
+        mapResources,
+        tiles,
+        sizeX,
+        sizeY,
+        terrainScale: BASE_TERRAIN_SCALE,
+        cliffFacets,
+        showObstacles,
+        showResources,
+        showRelics,
+        showAnimals,
+        smallTrees: false,
+        getPlayerColor,
+        isCancelled: () => cancelled,
+        onProgress: (loaded, total) => {
+          progress.objects = [loaded, total];
+          reportProgress();
+        },
+      })
+        .then((canvas) => {
+          if (cancelled) return;
+          realisticObjectsCanvasRef.current = canvas ?? null;
+          realisticObjectsKeyRef.current = objectsKey;
+          setRealisticProgress(null);
+          setRealisticTerrainVersion((v) => v + 1);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          console.error("Failed to render full realistic trees:", err);
+          setRealisticProgress(null);
+        });
     });
 
     return () => {
       cancelled = true;
     };
-  }, [realisticMode, replay, mapInfo, mapResources, cliffFacets, showObstacles, showResources, showRelics, showAnimals, getPlayerColor]);
+  }, [realisticMode, replay, mapInfo, mapResources, cliffFacets, showObstacles, showResources, showRelics, showAnimals, smallTrees, getPlayerColor]);
 
   // Handle Escape key to exit fullscreen
   useEffect(() => {

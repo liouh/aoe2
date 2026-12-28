@@ -414,6 +414,7 @@ export async function renderRealisticObjects(opts: {
   showResources: boolean;
   showRelics: boolean;
   showAnimals: boolean;
+  smallTrees?: boolean;
   getPlayerColor?: (playerId?: number) => string;
   isCancelled?: () => boolean;
   onProgress?: (loaded: number, total: number) => void;
@@ -430,6 +431,7 @@ export async function renderRealisticObjects(opts: {
     showResources,
     showRelics,
     showAnimals,
+    smallTrees = false,
     getPlayerColor,
     isCancelled,
     onProgress,
@@ -631,12 +633,23 @@ export async function renderRealisticObjects(opts: {
       if (fr) obsFiles.add(fr.file);
     }
   }
+  const SMALL_TREE_SPECIES = "tree_pine";
+  const SMALL_TREE_FRAME_INDEX = 3;
+  const SMALL_TREE_SCALE = 0.55;
+  const getTreeFrame = (species: string, seed: number) => {
+    if (!treeManifest) return undefined;
+    if (smallTrees) {
+      return treeManifest.groups[SMALL_TREE_SPECIES]?.[SMALL_TREE_FRAME_INDEX];
+    }
+    const group = treeManifest.groups[species] ?? treeManifest.groups.tree_oak;
+    return group && group.length > 0 ? group[seed % group.length] : undefined;
+  };
+
   const treeFiles = new Set<string>();
   if (needTrees && treeManifest) {
     for (const item of items) {
       if (item.kind !== "tree") continue;
-      const group = treeManifest.groups[item.species] ?? treeManifest.groups.tree_oak;
-      const fr = group?.[item.seed % group.length];
+      const fr = getTreeFrame(item.species, item.seed);
       if (fr) treeFiles.add(fr.file);
     }
   }
@@ -757,7 +770,9 @@ export async function renderRealisticObjects(opts: {
 
   // Faint gray grid-tile shadows beneath all trees (batched in one pass so they
   // sit behind trunks/canopies without overlapping seams).
-  ctx.fillStyle = "rgba(80, 80, 80, 0.3)";
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = ANIMAL_CLASSIC_COLORS.decorative;
   ctx.beginPath();
   for (const item of items) {
     if (item.kind !== "tree") continue;
@@ -774,6 +789,7 @@ export async function renderRealisticObjects(opts: {
     ctx.closePath();
   }
   ctx.fill();
+  ctx.restore();
 
   // Color-coded grid-tile shadows beneath land animals (player color if owned, else group color).
   const getAnimalDrawColor = (item: { group: AnimalGroup; playerId: number }) =>
@@ -806,8 +822,8 @@ export async function renderRealisticObjects(opts: {
   }
   ctx.restore();
 
-  // Light white grid-tile shadows beneath relics.
-  ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
+  // Solid white grid-tile shadows beneath relics.
+  ctx.fillStyle = "rgba(255, 255, 255, 1)";
   ctx.beginPath();
   for (const item of items) {
     if (item.kind !== "resource" || item.key !== "relic") continue;
@@ -834,8 +850,8 @@ export async function renderRealisticObjects(opts: {
     y: a.y + (b.y - a.y) * f,
   });
   for (const pass of [
-    { isWhale: false, stroke: "rgba(255, 255, 255, 0.3)" },
-    { isWhale: true, stroke: "rgba(255, 215, 0, 0.3)" },
+    { isWhale: false, stroke: "rgba(255, 255, 255, 0.5)" },
+    { isWhale: true, stroke: "rgba(255, 215, 0, 0.5)" },
   ]) {
     ctx.strokeStyle = pass.stroke;
     ctx.beginPath();
@@ -907,19 +923,19 @@ export async function renderRealisticObjects(opts: {
     } else if (item.kind === "fallback") {
       drawTileBlock(item.x, item.y, item.w, item.h, "#713600", "#4d2500");
     } else if (item.kind === "tree") {
-      const group = treeManifest?.groups[item.species] ?? treeManifest?.groups.tree_oak;
-      const fr = group && group.length > 0 ? group[item.seed % group.length] : undefined;
+      const fr = getTreeFrame(item.species, item.seed);
       const img = fr && treeImages.get(fr.file);
       if (!fr || !img) {
         drawTileBlock(item.x + 0.5, item.y + 0.5, 1, 1, "#195e2b");
         continue;
       }
+      const s = smallTrees ? treeScale * SMALL_TREE_SCALE : treeScale;
       ctx.drawImage(
         img,
-        item.sx - fr.anchorX * treeScale,
-        item.sy - fr.anchorY * treeScale,
-        fr.w * treeScale,
-        fr.h * treeScale
+        item.sx - fr.anchorX * s,
+        item.sy - fr.anchorY * s,
+        fr.w * s,
+        fr.h * s
       );
     } else if (item.kind === "resource") {
       const sp = resolveManifestFrame(resourceManifest?.[item.key], item.key, item.seed);
