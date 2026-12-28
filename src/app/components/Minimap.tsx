@@ -87,33 +87,38 @@ const MINIMAP_RESOURCE_COLORS = {
 const MINIMAP_RESOURCE_HIGHLIGHT_PERCENT = 15;
 const MINIMAP_RESOURCE_SHADOW_PERCENT = -30;
 
-const DEFAULT_LAYERS = ["terrain", "obstacles", "resources", "relics", "animals", "landmark_icons", "kings", "footprints", "farms", "icons", "gatherpoints", "flares", "moves"];
+const DEFAULT_LAYERS = ["animals", "farms", "flares", "footprints", "gatherpoints", "icons", "kings", "landmark_icons", "moves", "relics", "resources", "terrain"];
 
 const VIEW_OPTIONS = [
   {
     id: "activity",
     label: "Activity view",
-    layers: ["kings", "footprints", "farms", "icons", "gatherpoints", "flares", "moves"],
+    realistic: false,
+    layers: ["farms", "flares", "footprints", "gatherpoints", "kings", "landmark_icons", "moves"],
   },
   {
     id: "classic",
     label: "Classic view",
-    layers: ["terrain", "obstacles", "kings", "footprints", "icons"],
+    realistic: false,
+    layers: ["footprints", "icons", "kings", "resources", "terrain"],
   },
   {
     id: "default",
     label: "Default view",
+    realistic: true,
     layers: DEFAULT_LAYERS,
   },
   {
     id: "map",
     label: "Map only view",
-    layers: ["terrain", "obstacles", "resources", "relics", "animals"],
+    realistic: true,
+    layers: ["animals", "relics", "resources", "terrain"],
   },
   {
     id: "zen",
     label: "Zen view",
-    layers: ["footprints", "farms"],
+    realistic: false,
+    layers: ["farms", "footprints"],
   },
 ];
 
@@ -339,16 +344,15 @@ export function Minimap({
   const minimapViewOptions: SelectOption<string>[] = useMemo(() => {
     const opts: SelectOption<string>[] = [
       { id: "terrain", label: "Terrain" },
-      { id: "obstacles", label: "Obstacles" },
       { id: "resources", label: "Resources" },
       { id: "animals", label: "Animals" },
       { id: "relics", label: "Relics" },
-      { id: "landmark_icons", label: "TC + castle markers" },
     ];
     if (hasKings) {
       opts.push({ id: "kings", label: "Kings" });
     }
     opts.push(
+      { id: "landmark_icons", label: "TC + castle markers" },
       { id: "footprints", label: "Buildings" },
       { id: "farms", label: "▸ Farms + fish traps" },
       { id: "icons", label: "▸ Building icons" },
@@ -363,6 +367,7 @@ export function Minimap({
     const availableIds = new Set(minimapViewOptions.map(o => o.id));
     const activeFiltered = minimapViewFilters.filter(l => availableIds.has(l));
     const matched = VIEW_OPTIONS.find(p => {
+      if (realisticMode !== p.realistic) return false;
       const viewFiltered = p.layers.filter(l => availableIds.has(l));
       return (
         viewFiltered.length === activeFiltered.length &&
@@ -370,7 +375,7 @@ export function Minimap({
       );
     });
     return matched ? matched.id : "custom";
-  }, [minimapViewFilters, minimapViewOptions]);
+  }, [minimapViewFilters, minimapViewOptions, realisticMode]);
 
   const viewSelectOptions: SelectOption<string>[] = useMemo(() => {
     return VIEW_OPTIONS.map(p => ({
@@ -383,7 +388,7 @@ export function Minimap({
     const view = VIEW_OPTIONS.find(p => p.id === id);
     if (view) {
       setMinimapViewFilters(view.layers);
-      setRealisticMode(id !== "classic");
+      setRealisticMode(view.realistic);
     }
   };
 
@@ -481,7 +486,7 @@ export function Minimap({
   const showRelics = minimapViewFilters.includes("relics");
   const showAnimals = minimapViewFilters.includes("animals");
   const showTerrain = minimapViewFilters.includes("terrain");
-  const showObstacles = minimapViewFilters.includes("obstacles");
+  const showObstacles = showTerrain;
   const showFlares = minimapViewFilters.includes("flares");
   const showBuildings = showBuildingOutlines || showBuildingIcons || showFarms || showLandmarkIcons;
 
