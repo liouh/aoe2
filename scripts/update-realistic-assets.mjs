@@ -749,9 +749,9 @@ const animalSpecs = {
   herd_donkey: "a_hors_donkey_idleA_x1.sld",
   // Huntables
   hunt_boar: "a_hunt_boar_idleA_x1.sld",
-  hunt_chicken_a: "a_hunt_chicken_A_idleA_x1.sld",
-  hunt_chicken_b: "a_hunt_chicken_B_idleA_x1.sld",
-  hunt_chicken_c: "a_hunt_chicken_C_idleA_x1.sld",
+  hunt_chicken_brown: "a_hunt_chicken_B_idleA_x1.sld",
+  hunt_chicken_white: "a_hunt_chicken_C_idleA_x1.sld",
+  hunt_chicken_black: "a_hunt_chicken_A_idleA_x1.sld",
   hunt_deer: "a_hunt_deer_idleA_x1.sld",
   hunt_elephant: "a_hunt_elephant_idleA_x1.sld",
   hunt_elk: "a_hunt_elk_idleA_x1.sld",

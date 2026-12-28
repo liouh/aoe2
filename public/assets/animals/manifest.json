@@ -119,19 +119,19 @@
     "anchorX": 25,
     "anchorY": 26
   },
-  "hunt_chicken_a": {
+  "hunt_chicken_brown": {
     "w": 19,
     "h": 21,
     "anchorX": 9,
     "anchorY": 18
   },
-  "hunt_chicken_b": {
+  "hunt_chicken_white": {
     "w": 19,
     "h": 21,
     "anchorX": 9,
     "anchorY": 18
   },
-  "hunt_chicken_c": {
+  "hunt_chicken_black": {
     "w": 19,
     "h": 21,
     "anchorX": 9,

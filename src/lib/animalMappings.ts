@@ -30,9 +30,9 @@ export const ANIMAL_INFO_BY_ID: Record<number, AnimalInfo> = {
   1600: { key: "herd_cow_brown", group: "herdable" },
   1896: { key: "herd_argali", group: "herdable" },
   1963: { key: "herd_llama_white", group: "herdable" },
-  2083: { key: "herd_chicken_white", group: "herdable" },
-  2085: { key: "herd_chicken_brown", group: "herdable" },
-  2087: { key: "herd_chicken_black", group: "herdable" },
+  2083: { key: "herd_chicken_brown", group: "herdable" }, // Chicken A (brown)
+  2085: { key: "herd_chicken_white", group: "herdable" }, // Chicken B (white)
+  2087: { key: "herd_chicken_black", group: "herdable" }, // Chicken C (black)
   2381: { key: "herd_goat", group: "herdable" },
   2590: { key: "herd_capybara", group: "herdable" },
 
@@ -65,9 +65,9 @@ export const ANIMAL_INFO_BY_ID: Record<number, AnimalInfo> = {
   1924: { key: "hunt_walrus", group: "huntable" },
   1955: { key: "hunt_fox_red", group: "huntable" },
   1958: { key: "hunt_fox_arctic", group: "huntable" },
-  2084: { key: "hunt_chicken_a", group: "huntable" },
-  2086: { key: "hunt_chicken_b", group: "huntable" },
-  2088: { key: "hunt_chicken_c", group: "huntable" },
+  2084: { key: "hunt_chicken_brown", group: "huntable" }, // Wild Chicken A (brown)
+  2086: { key: "hunt_chicken_white", group: "huntable" }, // Wild Chicken B (white)
+  2088: { key: "hunt_chicken_black", group: "huntable" }, // Wild Chicken C (black)
   2098: { key: "hunt_hare_brown", group: "huntable" },
   2099: { key: "hunt_hare_grey", group: "huntable" },
   2100: { key: "hunt_hare_arctic", group: "huntable" },

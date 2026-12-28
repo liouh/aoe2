@@ -196,15 +196,6 @@ void main() {
   vec3 n = normalize(vNormal);
   float light = clamp(1.0 + (dot(n, sun) / sun.y - 1.0) * 1.15, 0.55, 1.32);
 
-  // Static subtle water sheen and shoreline foam
-  if (water > 0.0) {
-    float swell = noise(vMap * 1.5) + noise(vMap * 2.6 + 31.0) - 1.0;
-    ground *= 1.0 + swell * 0.10 * water;
-    float shore = dot(near, step(0.01, depth)) + (noise(vMap * 3.0) - 0.5) * 0.25;
-    float band = smoothstep(0.22, 0.40, shore) * (1.0 - smoothstep(0.50, 0.80, shore));
-    ground = mix(ground, vec3(0.88, 0.94, 0.93), band * 0.28);
-  }
-
   // Gentle contrast & warmth finish
   vec3 lit = ground * light;
   lit = mix(lit, lit * lit * (3.0 - 2.0 * lit), 0.18) * vec3(1.04, 1.0, 0.95);
