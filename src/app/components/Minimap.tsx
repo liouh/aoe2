@@ -436,13 +436,12 @@ export function Minimap({
           className="w-[100px]"
         />
       </div>
-      <div className="ml-1.5 mt-1">
-        <Toggle
-          label="Realistic map"
-          checked={realisticMode}
-          onChange={setRealisticMode}
-        />
-      </div>
+      <Toggle
+        label="Realistic map"
+        checked={realisticMode}
+        onChange={setRealisticMode}
+        className="mt-1"
+      />
     </div>
   ), [minimapViewOptions, minimapViewFilters, viewSelectOptions, currentViewId, realisticMode]);
 

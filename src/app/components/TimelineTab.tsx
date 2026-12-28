@@ -523,7 +523,7 @@ export function TimelineTab({
           <h2 className="headline text-2xl font-semibold">Timeline</h2>
           <div className="flex flex-wrap items-center gap-4">
             <Toggle
-              label="Tech + Market"
+              label="Tech + market"
               checked={timelineShowResearch}
               onChange={setTimelineShowResearch}
             />

@@ -378,7 +378,7 @@ export function GameTab({
                                 onSwitchTab?.("timeline");
                               }}
                               className="text-xs text-[color:var(--muted)] hover:text-[color:var(--foreground)] hover:underline shrink-0 text-left cursor-pointer transition-colors"
-                              title="View in Timeline"
+                              title="View in timeline"
                             >
                               Dark Age TC idle time
                             </button>

@@ -2,32 +2,43 @@ interface ToggleProps {
   label: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  className?: string;
 }
 
-export function Toggle({ label, checked, onChange }: ToggleProps) {
+export function Toggle({ label, checked, onChange, className = "" }: ToggleProps) {
   return (
-    <label className="flex items-center gap-2 cursor-pointer select-none group">
-      <div className="relative rounded-full focus-within:ring-2 focus-within:ring-[color:var(--focus-ring)] focus-within:ring-offset-2 focus-within:ring-offset-[color:var(--panel)]">
-        <input
-          type="checkbox"
-          className="sr-only"
-          checked={checked}
-          onChange={(e) => onChange(e.target.checked)}
-        />
-        <div
-          className={`block w-8 h-5 rounded-full transition-colors ${
-            checked ? "bg-[color:var(--accent)]" : "bg-[color:var(--toggle-track)]"
-          }`}
-        />
-        <div
-          className={`absolute left-1 top-1 bg-[#ffffff] shadow-sm w-3 h-3 rounded-full transition-transform ${
-            checked ? "translate-x-3" : "translate-x-0"
-          }`}
-        />
-      </div>
-      <span className="text-[10px] font-bold uppercase tracking-wider text-[color:var(--muted)] group-hover:text-[color:var(--foreground)] transition-colors">
-        {label}
+    <button
+      type="button"
+      aria-pressed={checked}
+      onClick={() => onChange(!checked)}
+      className={`inline-flex h-8 w-fit items-center gap-2 rounded-full border border-[color:var(--border-subtle)] bg-[color:var(--panel)]/90 px-3 py-1.5 text-xs font-medium backdrop-blur-sm transition hover:bg-[color:var(--panel-strong)] cursor-pointer select-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] outline-none ${
+        checked
+          ? "text-[color:var(--foreground)]"
+          : "text-[color:var(--muted)] hover:text-[color:var(--foreground)]"
+      } ${className}`}
+    >
+      <span
+        className={`flex h-3.5 w-3.5 items-center justify-center rounded-sm border transition-colors ${
+          checked
+            ? "border-[color:var(--accent)] bg-[color:var(--accent)] text-white"
+            : "border-[color:var(--muted)]/50 bg-transparent"
+        }`}
+      >
+        {checked && (
+          <svg
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-2.5 w-2.5"
+          >
+            <path d="M2.5 6.2 5 8.7 9.5 3.5" />
+          </svg>
+        )}
       </span>
-    </label>
+      {label}
+    </button>
   );
 }
