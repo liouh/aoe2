@@ -2588,7 +2588,7 @@ export function Minimap({
           </div>
         )}
       </div>
-      <div className={`flex items-center gap-4 ${isFullscreen ? "w-full max-w-6xl mx-auto" : ""}`}>
+      <div className={`flex items-center gap-4 ${isFullscreen ? "w-full max-w-7xl mx-auto" : ""}`}>
         <button
           ref={playButtonRef}
           type="button"

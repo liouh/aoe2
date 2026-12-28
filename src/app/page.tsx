@@ -444,7 +444,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-6 lg:px-10">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-6 py-6 lg:px-10">
         <Header
           showUrlInput={showUrlInput}
           setShowUrlInput={setShowUrlInput}
