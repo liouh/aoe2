@@ -7,7 +7,7 @@ import { Toggle } from "./Toggle";
 import { getTerrainColor } from "@/lib/terrainMappings";
 import { renderRealisticTerrain } from "@/lib/realisticTerrain";
 import { REALISTIC_OBJECTS_TOP_PAD_TILES, renderRealisticObjects } from "@/lib/realisticScene";
-import { ANIMAL_CLASSIC_COLORS, getAnimalBoxSize, getAnimalInfo } from "@/lib/animalMappings";
+import { ANIMAL_CLASSIC_COLORS, getAnimalBoxSize, getAnimalInfo, isAquaticAnimal } from "@/lib/animalMappings";
 import {
   getBuildingFootprint,
   isFarmId,
@@ -308,10 +308,13 @@ export function Minimap({
       const rawName = getEntityName(obj.object_type_id) ?? info.group;
       const groupLabel =
         info.group === "herdable" ? "Herdable animal"
-          : info.group === "huntable" ? "Huntable animal"
-            : info.group === "predator" ? "Predator animal"
-              : info.group === "fish" ? "Fish"
-                : "Other animal";
+          : info.group === "lurable" ? "Lurable hunt"
+            : info.group === "pushable" ? "Pushable hunt"
+              : info.group === "huntable" ? "Huntable animal"
+                : info.group === "predator" ? "Predator animal"
+                  : info.group === "fish" ? "Fish"
+                    : info.group === "gold" ? "Gold source"
+                      : "Decorative animal";
       const size = getAnimalBoxSize(info);
       const startX = size === 1 ? Math.floor(obj.x) : Math.floor(obj.x - size / 2);
       const startY = size === 1 ? Math.floor(obj.y) : Math.floor(obj.y - size / 2);
@@ -1570,7 +1573,7 @@ export function Minimap({
           if (!info) continue;
           const size = getAnimalBoxSize(info);
           const pt =
-            info.group === "fish"
+            isAquaticAnimal(info)
               ? toOffscreen(
                 (size === 1 ? Math.floor(obj.x) : Math.floor(obj.x - size / 2)) + size / 2,
                 (size === 1 ? Math.floor(obj.y) : Math.floor(obj.y - size / 2)) + size / 2

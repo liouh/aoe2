@@ -2,7 +2,7 @@ import { getBuildingFootprint, getEntity, getEntityName } from "./entityMappings
 import type { MapResourceType } from "./replayProcessor";
 import { getTerrainTextureName } from "./terrainMappings";
 import { withAssetVersion } from "./realisticAssetHashes";
-import { ANIMAL_CLASSIC_COLORS, getAnimalBoxSize, getAnimalInfo, type AnimalGroup } from "./animalMappings";
+import { ANIMAL_CLASSIC_COLORS, getAnimalBoxSize, getAnimalInfo, isAquaticAnimal, type AnimalGroup } from "./animalMappings";
 
 interface SpriteMeta {
   w: number;
@@ -749,15 +749,19 @@ export async function renderRealisticObjects(opts: {
   }
   ctx.fill();
 
-  // Color-coded grid-tile shadows beneath land animals matching their Classic dot color.
-  const landAnimalGroups: AnimalGroup[] = ["herdable", "huntable", "predator", "other"];
+  // Color-coded grid-tile shadows beneath land animals matching their Classic oval color.
+  const landColors = new Set<string>();
+  for (const item of items) {
+    if (item.kind === "animal" && !isAquaticAnimal(item)) landColors.add(ANIMAL_CLASSIC_COLORS[item.group]);
+  }
   ctx.save();
   ctx.globalAlpha = 0.5;
-  for (const group of landAnimalGroups) {
-    ctx.fillStyle = ANIMAL_CLASSIC_COLORS[group];
+  for (const color of landColors) {
+    ctx.fillStyle = color;
     ctx.beginPath();
     for (const item of items) {
-      if (item.kind !== "animal" || item.group !== group) continue;
+      if (item.kind !== "animal" || isAquaticAnimal(item)) continue;
+      if (ANIMAL_CLASSIC_COLORS[item.group] !== color) continue;
       const tx = Math.floor(item.x);
       const ty = Math.floor(item.y);
       const p1 = toOffscreen(tx, ty);
@@ -793,45 +797,51 @@ export async function renderRealisticObjects(opts: {
   }
   ctx.fill();
 
-  // Faint white rounded-corner outlines beneath fish, sized to match larger 2×2 fish.
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.3)";
+  // Faint rounded-corner outlines beneath fish (white for fish, yellow for whales).
   ctx.lineWidth = Math.max(1.5, effScale * 0.07);
   ctx.lineJoin = "round";
-  ctx.beginPath();
   const cornerInset = 0.14;
   const lerpPt = (a: { x: number; y: number }, b: { x: number; y: number }, f: number) => ({
     x: a.x + (b.x - a.x) * f,
     y: a.y + (b.y - a.y) * f,
   });
-  for (const item of items) {
-    if (item.kind !== "animal" || item.group !== "fish") continue;
-    const size = getAnimalBoxSize(item);
-    const startX = size === 1 ? Math.floor(item.x) : Math.floor(item.x - size / 2);
-    const startY = size === 1 ? Math.floor(item.y) : Math.floor(item.y - size / 2);
-    const p1 = toOffscreen(startX, startY);
-    const p2 = toOffscreen(startX + size, startY);
-    const p3 = toOffscreen(startX + size, startY + size);
-    const p4 = toOffscreen(startX, startY + size);
-    const p1a = lerpPt(p1, p4, cornerInset);
-    const p1b = lerpPt(p1, p2, cornerInset);
-    const p2a = lerpPt(p2, p1, cornerInset);
-    const p2b = lerpPt(p2, p3, cornerInset);
-    const p3a = lerpPt(p3, p2, cornerInset);
-    const p3b = lerpPt(p3, p4, cornerInset);
-    const p4a = lerpPt(p4, p3, cornerInset);
-    const p4b = lerpPt(p4, p1, cornerInset);
-    ctx.moveTo(p1b.x, p1b.y);
-    ctx.lineTo(p2a.x, p2a.y);
-    ctx.quadraticCurveTo(p2.x, p2.y, p2b.x, p2b.y);
-    ctx.lineTo(p3a.x, p3a.y);
-    ctx.quadraticCurveTo(p3.x, p3.y, p3b.x, p3b.y);
-    ctx.lineTo(p4a.x, p4a.y);
-    ctx.quadraticCurveTo(p4.x, p4.y, p4b.x, p4b.y);
-    ctx.lineTo(p1a.x, p1a.y);
-    ctx.quadraticCurveTo(p1.x, p1.y, p1b.x, p1b.y);
-    ctx.closePath();
+  for (const pass of [
+    { isWhale: false, stroke: "rgba(255, 255, 255, 0.3)" },
+    { isWhale: true, stroke: "rgba(255, 215, 0, 0.3)" },
+  ]) {
+    ctx.strokeStyle = pass.stroke;
+    ctx.beginPath();
+    for (const item of items) {
+      if (item.kind !== "animal" || !isAquaticAnimal(item)) continue;
+      if ((item.key === "fish_whale") !== pass.isWhale) continue;
+      const size = getAnimalBoxSize(item);
+      const startX = size === 1 ? Math.floor(item.x) : Math.floor(item.x - size / 2);
+      const startY = size === 1 ? Math.floor(item.y) : Math.floor(item.y - size / 2);
+      const p1 = toOffscreen(startX, startY);
+      const p2 = toOffscreen(startX + size, startY);
+      const p3 = toOffscreen(startX + size, startY + size);
+      const p4 = toOffscreen(startX, startY + size);
+      const p1a = lerpPt(p1, p4, cornerInset);
+      const p1b = lerpPt(p1, p2, cornerInset);
+      const p2a = lerpPt(p2, p1, cornerInset);
+      const p2b = lerpPt(p2, p3, cornerInset);
+      const p3a = lerpPt(p3, p2, cornerInset);
+      const p3b = lerpPt(p3, p4, cornerInset);
+      const p4a = lerpPt(p4, p3, cornerInset);
+      const p4b = lerpPt(p4, p1, cornerInset);
+      ctx.moveTo(p1b.x, p1b.y);
+      ctx.lineTo(p2a.x, p2a.y);
+      ctx.quadraticCurveTo(p2.x, p2.y, p2b.x, p2b.y);
+      ctx.lineTo(p3a.x, p3a.y);
+      ctx.quadraticCurveTo(p3.x, p3.y, p3b.x, p3b.y);
+      ctx.lineTo(p4a.x, p4a.y);
+      ctx.quadraticCurveTo(p4.x, p4.y, p4b.x, p4b.y);
+      ctx.lineTo(p1a.x, p1a.y);
+      ctx.quadraticCurveTo(p1.x, p1.y, p1b.x, p1b.y);
+      ctx.closePath();
+    }
+    ctx.stroke();
   }
-  ctx.stroke();
 
   for (const item of items) {
     if (item.kind === "cliff") {
@@ -907,8 +917,8 @@ export async function renderRealisticObjects(opts: {
         ctx.stroke();
         continue;
       }
-      const s = cliffScale * (item.key === "fish_whale" ? 2.0 : item.group === "fish" ? 1.15 : 1.25);
-      if (item.group === "fish") {
+      const s = cliffScale * (item.key === "fish_whale" ? 2.0 : isAquaticAnimal(item) ? 1.15 : 1.25);
+      if (isAquaticAnimal(item)) {
         // Underwater fish SLDs orbit their tile center across the animation, so raw
         // frame anchors can sit far off-center. Center the sprite inside its shadow.
         const size = getAnimalBoxSize(item);

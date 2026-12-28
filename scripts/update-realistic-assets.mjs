@@ -745,8 +745,6 @@ const animalSpecs = {
   herd_pig: "a_herd_pig_idleA_x1.sld",
   herd_sheep: "a_herd_sheep_idleA_x1.sld",
   herd_turkey: "a_herd_turkey_idleA_x1.sld",
-  herd_horse: "a_hors_horse_idleA_x1.sld",
-  herd_donkey: "a_hors_donkey_idleA_x1.sld",
   // Huntables
   hunt_boar: "a_hunt_boar_idleA_x1.sld",
   hunt_chicken_brown: "a_hunt_chicken_B_idleA_x1.sld",
@@ -802,6 +800,17 @@ const animalSpecs = {
   fish_tuna: "a_fish_tuna_underwater_x1.sld",
   fish_dolphin: "a_fish_dolphin_underwater_x1.sld",
   fish_whale: "a_fish_whale_underwater_x1.sld",
+  // Decorative animals (non-food, non-bird)
+  dec_horse: "a_hors_horse_idleA_x1.sld",
+  dec_horse_heavy: "a_hors_heavytypehorse_idleA_x1.sld",
+  dec_horse_grey_black: "a_hors_horse_grey_black_hair_idleA_x1.sld",
+  dec_horse_grey_brown: "a_hors_horse_grey_brown_hair_idleA_x1.sld",
+  dec_horse_white_brown: "a_hors_horse_white_brown_idleA_x1.sld",
+  dec_donkey: "a_hors_donkey_idleA_x1.sld",
+  dec_camel: "a_hors_camel_idleA_x1.sld",
+  dec_alpaca: "a_alpaca_idleA_x1.sld",
+  dec_monkey: "a_monkeyboy_idleA_x1.sld",
+  dec_penguin: "a_penguin_idleA_x1.sld",
 };
 
 const animalFrameOverrides = {

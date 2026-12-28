@@ -101,18 +101,6 @@
     "anchorX": 28,
     "anchorY": 21
   },
-  "herd_horse": {
-    "w": 66,
-    "h": 50,
-    "anchorX": 26,
-    "anchorY": 46
-  },
-  "herd_donkey": {
-    "w": 54,
-    "h": 43,
-    "anchorX": 18,
-    "anchorY": 39
-  },
   "hunt_boar": {
     "w": 54,
     "h": 30,
@@ -424,5 +412,65 @@
     "h": 42,
     "anchorX": 110,
     "anchorY": 7
+  },
+  "dec_horse": {
+    "w": 66,
+    "h": 50,
+    "anchorX": 26,
+    "anchorY": 46
+  },
+  "dec_horse_heavy": {
+    "w": 67,
+    "h": 50,
+    "anchorX": 27,
+    "anchorY": 46
+  },
+  "dec_horse_grey_black": {
+    "w": 66,
+    "h": 50,
+    "anchorX": 26,
+    "anchorY": 46
+  },
+  "dec_horse_grey_brown": {
+    "w": 66,
+    "h": 50,
+    "anchorX": 26,
+    "anchorY": 46
+  },
+  "dec_horse_white_brown": {
+    "w": 66,
+    "h": 50,
+    "anchorX": 26,
+    "anchorY": 46
+  },
+  "dec_donkey": {
+    "w": 54,
+    "h": 43,
+    "anchorX": 18,
+    "anchorY": 39
+  },
+  "dec_camel": {
+    "w": 74,
+    "h": 56,
+    "anchorX": 24,
+    "anchorY": 51
+  },
+  "dec_alpaca": {
+    "w": 32,
+    "h": 30,
+    "anchorX": 13,
+    "anchorY": 28
+  },
+  "dec_monkey": {
+    "w": 19,
+    "h": 24,
+    "anchorX": 2,
+    "anchorY": 19
+  },
+  "dec_penguin": {
+    "w": 19,
+    "h": 33,
+    "anchorX": 8,
+    "anchorY": 30
   }
 }
