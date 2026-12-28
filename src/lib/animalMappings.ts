@@ -1,4 +1,4 @@
-export type AnimalGroup = "herdable" | "huntable" | "predator" | "fish";
+export type AnimalGroup = "herdable" | "huntable" | "predator" | "fish" | "other";
 
 export interface AnimalInfo {
   key: string;
@@ -10,6 +10,7 @@ export const ANIMAL_CLASSIC_COLORS: Record<AnimalGroup, string> = {
   huntable: "#d9822b", // warm amber
   predator: "#c83232", // crimson
   fish: "#67e8f9",     // bright aqua
+  other: "#a8a29e",    // warm gray (non-food ambient/pack animals)
 };
 
 // Explicit object_type_id mapping for interactable AoE2:DE animals & fish.
@@ -35,8 +36,23 @@ export const ANIMAL_INFO_BY_ID: Record<number, AnimalInfo> = {
   2381: { key: "herd_goat", group: "herdable" },
   2590: { key: "herd_capybara", group: "herdable" },
 
+  // Other (non-herdable horses & donkeys)
+  814: { key: "herd_horse", group: "other" },
+  835: { key: "herd_horse", group: "other" },
+  846: { key: "herd_donkey", group: "other" },
+  1356: { key: "herd_horse", group: "other" },
+  1602: { key: "herd_horse", group: "other" },
+  1604: { key: "herd_horse", group: "other" },
+  1606: { key: "herd_horse", group: "other" },
+  1869: { key: "herd_horse", group: "other" },
+  2092: { key: "herd_horse", group: "other" },
+  2093: { key: "herd_horse", group: "other" },
+  2094: { key: "herd_horse", group: "other" },
+  2095: { key: "herd_horse", group: "other" },
+
   // Huntables
   48: { key: "hunt_boar", group: "huntable" },
+  810: { key: "hunt_boar", group: "huntable" },
   65: { key: "hunt_deer", group: "huntable" },
   822: { key: "hunt_javelina", group: "huntable" },
   936: { key: "hunt_elephant", group: "huntable" },
@@ -68,12 +84,15 @@ export const ANIMAL_INFO_BY_ID: Record<number, AnimalInfo> = {
   89: { key: "pred_wolf", group: "predator" },
   126: { key: "pred_wolf", group: "predator" },
   202: { key: "pred_wolf", group: "predator" },
+  700: { key: "pred_wolf", group: "predator" },
+  707: { key: "pred_wolf", group: "predator" },
   486: { key: "pred_bear", group: "predator" },
   812: { key: "pred_jaguar", group: "predator" },
   1029: { key: "pred_lion", group: "predator" },
   1031: { key: "pred_crocodile", group: "predator" },
   1135: { key: "pred_komodo", group: "predator" },
   1137: { key: "pred_tiger", group: "predator" },
+  2048: { key: "pred_tiger", group: "predator" },
   1241: { key: "pred_snowleopard", group: "predator" },
   1965: { key: "pred_wolf_arctic", group: "predator" },
   2089: { key: "pred_bear_black", group: "predator" },
@@ -86,17 +105,37 @@ export const ANIMAL_INFO_BY_ID: Record<number, AnimalInfo> = {
 
   // Fish
   53: { key: "fish_perch", group: "fish" },
+  61: { key: "fish_dolphin", group: "fish" },
   69: { key: "fish_shore", group: "fish" },
   450: { key: "fish_marlin", group: "fish" },
   451: { key: "fish_marlin", group: "fish" },
+  452: { key: "fish_dolphin", group: "fish" },
   455: { key: "fish_dorado", group: "fish" },
   456: { key: "fish_salmon", group: "fish" },
   457: { key: "fish_tuna", group: "fish" },
   458: { key: "fish_snapper", group: "fish" },
   1141: { key: "fish_boxturtles", group: "fish" },
+  2625: { key: "fish_whale", group: "fish" },
 };
 
 export function getAnimalInfo(typeId?: number): AnimalInfo | undefined {
   if (typeId === undefined) return undefined;
   return ANIMAL_INFO_BY_ID[typeId];
+}
+
+// Grid shadow / hover box size in tiles.
+// All deep-water fish are 2×2 in AoE2:DE; only shore fish & box turtles are 1×1.
+const FISH_BOX_SIZE: Record<string, number> = {
+  fish_dolphin: 2,
+  fish_dorado: 2,
+  fish_marlin: 2,
+  fish_perch: 2,
+  fish_salmon: 2,
+  fish_snapper: 2,
+  fish_tuna: 2,
+  fish_whale: 2,
+};
+
+export function getAnimalBoxSize(info: AnimalInfo): number {
+  return info.group === "fish" ? (FISH_BOX_SIZE[info.key] ?? 1) : 1;
 }

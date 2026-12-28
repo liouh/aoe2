@@ -2,7 +2,7 @@ import { getBuildingFootprint, getEntity, getEntityName } from "./entityMappings
 import type { MapResourceType } from "./replayProcessor";
 import { getTerrainTextureName } from "./terrainMappings";
 import { withAssetVersion } from "./realisticAssetHashes";
-import { ANIMAL_CLASSIC_COLORS, getAnimalInfo, type AnimalGroup } from "./animalMappings";
+import { ANIMAL_CLASSIC_COLORS, getAnimalBoxSize, getAnimalInfo, type AnimalGroup } from "./animalMappings";
 
 interface SpriteMeta {
   w: number;
@@ -31,6 +31,7 @@ type CliffBiome =
 type CliffManifest = Record<CliffBiome, AtlasFrameMeta[]>;
 type ResourceKey =
   | "gold"
+  | "oysters"
   | "stone"
   | "forage"
   | "forage_fruit"
@@ -40,6 +41,7 @@ type ResourceKey =
 
 const RESOURCE_KEYS: ResourceKey[] = [
   "gold",
+  "oysters",
   "stone",
   "forage",
   "forage_fruit",
@@ -50,7 +52,10 @@ const RESOURCE_KEYS: ResourceKey[] = [
 
 // AoE2:DE x1 sprites are authored at ~96px horizontal tile width.
 const X1_TILE_WIDTH = 96;
-const MAX_CANVAS_DIM = 4096;
+const MAX_CANVAS_DIM = 5760;
+// Extra headroom above the north corner (in tile widths) so tall canopies at
+// the top edge of the map aren't clipped off the offscreen canvas.
+export const REALISTIC_OBJECTS_TOP_PAD_TILES = 1.5;
 
 const OBSTACLE_ID_TO_KEY: Record<number, string> = {
   // Mountains
@@ -110,7 +115,6 @@ const OBSTACLE_ID_TO_KEY: Record<number, string> = {
   2058: "huabiao_totem",
   2059: "que_tower",
   2082: "panda_rock",
-  2170: "oysters",
   2251: "mesopotamian_pillars",
   2252: "mesopotamian_garden",
   2274: "archaic_fence",
@@ -438,10 +442,12 @@ export async function renderRealisticObjects(opts: {
 
   const rawWidth = (sizeX + sizeY) * terrainScale * 0.5;
   const rawHeight = (sizeX + sizeY) * terrainScale * 0.25;
-  const fit = Math.min(1, MAX_CANVAS_DIM / Math.max(1, rawWidth, rawHeight));
+  const rawTopPad = terrainScale * REALISTIC_OBJECTS_TOP_PAD_TILES;
+  const fit = Math.min(1, MAX_CANVAS_DIM / Math.max(1, rawWidth, rawHeight + rawTopPad));
   const effScale = terrainScale * fit;
+  const topPad = Math.round(effScale * REALISTIC_OBJECTS_TOP_PAD_TILES);
   const width = Math.max(1, Math.round(rawWidth * fit));
-  const height = Math.max(1, Math.round(rawHeight * fit));
+  const height = Math.max(1, Math.round(rawHeight * fit) + topPad);
   const offOriginX = sizeX * effScale * 0.5;
 
   const toOffscreen = (x: number, y: number) => {
@@ -449,12 +455,13 @@ export async function renderRealisticObjects(opts: {
     const ry = sizeX - x;
     return {
       x: (rx - ry) * effScale * 0.5 + offOriginX,
-      y: (rx + ry) * effScale * 0.25,
+      y: (rx + ry) * effScale * 0.25 + topPad,
     };
   };
 
-  const forageVariants = new Map<string, ResourceKey>();
+  const resourceVariants = new Map<string, ResourceKey>();
   const treeSpeciesByCoord = new Map<string, string>();
+  const treeObjectIdByCoord = new Map<string, number>();
   const items: DrawItem[] = [];
 
   for (const obj of instances) {
@@ -464,10 +471,14 @@ export async function renderRealisticObjects(opts: {
     const coord = `${Math.floor(obj.x)},${Math.floor(obj.y)}`;
 
     if (showResources) {
-      if (tid === 1059) forageVariants.set(coord, "forage_fruit");
-      else if (tid === 2599) forageVariants.set(coord, "forage_papaya");
-      else if (tid === 2650) forageVariants.set(coord, "forage_pineapple");
-      else if (TREE_ID_TO_SPECIES[tid]) treeSpeciesByCoord.set(coord, TREE_ID_TO_SPECIES[tid]);
+      if (tid === 1059) resourceVariants.set(coord, "forage_fruit");
+      else if (tid === 2170) resourceVariants.set(coord, "oysters");
+      else if (tid === 2599) resourceVariants.set(coord, "forage_papaya");
+      else if (tid === 2650) resourceVariants.set(coord, "forage_pineapple");
+      else if (TREE_ID_TO_SPECIES[tid]) {
+        treeSpeciesByCoord.set(coord, TREE_ID_TO_SPECIES[tid]);
+        if (typeof obj.object_id === "number") treeObjectIdByCoord.set(coord, obj.object_id);
+      }
     }
 
     if (showAnimals) {
@@ -520,6 +531,7 @@ export async function renderRealisticObjects(opts: {
       const isResourceOrBlocker =
         name.includes("blocker") ||
         name.includes("gold mine") ||
+        name.includes("oysters") ||
         name.includes("stone mine") ||
         name === "relic" ||
         name.includes("forage bush") ||
@@ -550,13 +562,18 @@ export async function renderRealisticObjects(opts: {
     const p = toOffscreen(x + 0.5, y + 0.5);
 
     if (type === "relic" || type === "gold" || type === "stone" || type === "forage") {
-      const key: ResourceKey = type === "forage" ? (forageVariants.get(coord) ?? "forage") : type;
-      const scaleMul = type === "relic" ? 1.35 : type === "forage" ? 1.05 : 1.1;
+      const key: ResourceKey =
+        type === "forage" || type === "gold" ? (resourceVariants.get(coord) ?? type) : type;
+      const scaleMul = type === "relic" ? 1.35 : type === "forage" ? 1.05 : key === "oysters" ? 1.15 : 1.1;
       items.push({ kind: "resource", x, y, sx: p.x, sy: p.y, depth: p.y, key, scaleMul });
     } else {
       const tile = tiles && x >= 0 && y >= 0 && x < sizeX && y < sizeY ? tiles[y * sizeX + x] : undefined;
       const species = treeSpeciesByCoord.get(coord) ?? fallbackTreeSpecies(x, y, tile?.terrain_type);
-      items.push({ kind: "tree", x, y, sx: p.x, sy: p.y, depth: p.y, species, seed: hashCoord(x, y) });
+      const treeObjId = treeObjectIdByCoord.get(coord);
+      const seed = (treeObjId !== undefined && cliffFacets?.[treeObjId] !== undefined)
+        ? cliffFacets[treeObjId]
+        : hashCoord(x, y);
+      items.push({ kind: "tree", x, y, sx: p.x, sy: p.y, depth: p.y, species, seed });
     }
   }
 
@@ -590,7 +607,7 @@ export async function renderRealisticObjects(opts: {
       Promise.all(biomes.map(async (b) => {
         const img = await loadCliffSheet(b);
         if (img) cliffSheets.set(b, img);
-      })).then(() => {})
+      })).then(() => { })
     );
   }
   if (needObs && obstacleManifest) {
@@ -600,7 +617,7 @@ export async function renderRealisticObjects(opts: {
         if (!obstacleManifest.manifest[k]) return;
         const img = await loadObstacleImage(k);
         if (img) obsImages.set(k, img);
-      })).then(() => {})
+      })).then(() => { })
     );
   }
   if (needTrees && treeManifest) {
@@ -615,7 +632,7 @@ export async function renderRealisticObjects(opts: {
       Promise.all([...treeFiles].map(async (file) => {
         const img = await loadTreeImage(file);
         if (img) treeImages.set(file, img);
-      })).then(() => {})
+      })).then(() => { })
     );
   }
   if (needAnimals && animalManifest) {
@@ -625,7 +642,7 @@ export async function renderRealisticObjects(opts: {
         if (!animalManifest[key]) return;
         const img = await loadAnimalImage(key);
         if (img) animalImages.set(key, img);
-      })).then(() => {})
+      })).then(() => { })
     );
   }
   await Promise.all(loadTasks);
@@ -673,6 +690,7 @@ export async function renderRealisticObjects(opts: {
 
   const RESOURCE_FALLBACK_COLORS: Record<ResourceKey, string> = {
     gold: "#ffd700",
+    oysters: "#ffd700",
     stone: "#91a1ad",
     forage: "#34d399",
     forage_fruit: "#34d399",
@@ -680,6 +698,85 @@ export async function renderRealisticObjects(opts: {
     forage_pineapple: "#34d399",
     relic: "#ffffff",
   };
+
+  // Faint gray grid-tile shadows beneath all trees (batched in one pass so they
+  // sit behind trunks/canopies without overlapping seams).
+  ctx.fillStyle = "rgba(80, 80, 80, 0.3)";
+  ctx.beginPath();
+  for (const item of items) {
+    if (item.kind !== "tree") continue;
+    const tx = Math.floor(item.x);
+    const ty = Math.floor(item.y);
+    const p1 = toOffscreen(tx, ty);
+    const p2 = toOffscreen(tx + 1, ty);
+    const p3 = toOffscreen(tx + 1, ty + 1);
+    const p4 = toOffscreen(tx, ty + 1);
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.lineTo(p3.x, p3.y);
+    ctx.lineTo(p4.x, p4.y);
+    ctx.closePath();
+  }
+  ctx.fill();
+
+  // Faint gray grid-tile shadows beneath land animals.
+  ctx.fillStyle = "rgba(80, 80, 80, 0.3)";
+  ctx.beginPath();
+  for (const item of items) {
+    if (item.kind !== "animal" || item.group === "fish") continue;
+    const tx = Math.floor(item.x);
+    const ty = Math.floor(item.y);
+    const p1 = toOffscreen(tx, ty);
+    const p2 = toOffscreen(tx + 1, ty);
+    const p3 = toOffscreen(tx + 1, ty + 1);
+    const p4 = toOffscreen(tx, ty + 1);
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.lineTo(p3.x, p3.y);
+    ctx.lineTo(p4.x, p4.y);
+    ctx.closePath();
+  }
+  ctx.fill();
+
+  // Faint white rounded-corner outlines beneath fish, sized to match larger 2×2 fish.
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+  ctx.lineWidth = Math.max(1.5, effScale * 0.07);
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  const cornerInset = 0.14;
+  const lerpPt = (a: { x: number; y: number }, b: { x: number; y: number }, f: number) => ({
+    x: a.x + (b.x - a.x) * f,
+    y: a.y + (b.y - a.y) * f,
+  });
+  for (const item of items) {
+    if (item.kind !== "animal" || item.group !== "fish") continue;
+    const size = getAnimalBoxSize(item);
+    const startX = size === 1 ? Math.floor(item.x) : Math.floor(item.x - size / 2);
+    const startY = size === 1 ? Math.floor(item.y) : Math.floor(item.y - size / 2);
+    const p1 = toOffscreen(startX, startY);
+    const p2 = toOffscreen(startX + size, startY);
+    const p3 = toOffscreen(startX + size, startY + size);
+    const p4 = toOffscreen(startX, startY + size);
+    const p1a = lerpPt(p1, p4, cornerInset);
+    const p1b = lerpPt(p1, p2, cornerInset);
+    const p2a = lerpPt(p2, p1, cornerInset);
+    const p2b = lerpPt(p2, p3, cornerInset);
+    const p3a = lerpPt(p3, p2, cornerInset);
+    const p3b = lerpPt(p3, p4, cornerInset);
+    const p4a = lerpPt(p4, p3, cornerInset);
+    const p4b = lerpPt(p4, p1, cornerInset);
+    ctx.moveTo(p1b.x, p1b.y);
+    ctx.lineTo(p2a.x, p2a.y);
+    ctx.quadraticCurveTo(p2.x, p2.y, p2b.x, p2b.y);
+    ctx.lineTo(p3a.x, p3a.y);
+    ctx.quadraticCurveTo(p3.x, p3.y, p3b.x, p3b.y);
+    ctx.lineTo(p4a.x, p4a.y);
+    ctx.quadraticCurveTo(p4.x, p4.y, p4b.x, p4b.y);
+    ctx.lineTo(p1a.x, p1a.y);
+    ctx.quadraticCurveTo(p1.x, p1.y, p1b.x, p1b.y);
+    ctx.closePath();
+  }
+  ctx.stroke();
 
   for (const item of items) {
     if (item.kind === "cliff") {
@@ -751,7 +848,17 @@ export async function renderRealisticObjects(opts: {
         continue;
       }
       const s = cliffScale * (item.group === "fish" ? 1.15 : 1.25);
-      ctx.drawImage(img, item.sx - fr.anchorX * s, item.sy - fr.anchorY * s, fr.w * s, fr.h * s);
+      if (item.group === "fish") {
+        // Underwater fish SLDs orbit their tile center across the animation, so raw
+        // frame anchors can sit far off-center. Center the sprite inside its shadow.
+        const size = getAnimalBoxSize(item);
+        const startX = size === 1 ? Math.floor(item.x) : Math.floor(item.x - size / 2);
+        const startY = size === 1 ? Math.floor(item.y) : Math.floor(item.y - size / 2);
+        const c = toOffscreen(startX + size / 2, startY + size / 2);
+        ctx.drawImage(img, c.x - (fr.w * s) / 2, c.y - (fr.h * s) / 2, fr.w * s, fr.h * s);
+      } else {
+        ctx.drawImage(img, item.sx - fr.anchorX * s, item.sy - fr.anchorY * s, fr.w * s, fr.h * s);
+      }
     }
   }
 

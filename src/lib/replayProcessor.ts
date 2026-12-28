@@ -1736,7 +1736,7 @@ export const buildTimeline = (
         }
 
         // Track resource locations
-        if (entityName.includes("Gold Mine")) {
+        if (entityName.includes("Gold Mine") || obj.object_type_id === 2170) {
           mapResources[`${Math.floor(obj.x)},${Math.floor(obj.y)}`] = "gold";
         } else if (entityName.includes("Stone Mine")) {
           mapResources[`${Math.floor(obj.x)},${Math.floor(obj.y)}`] = "stone";

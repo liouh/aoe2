@@ -15,6 +15,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { decodeBC7 } from "./bc7.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -234,7 +235,7 @@ function decodeMainLayer(b, layerStart, layerEnd, cw, ch) {
   return rgba;
 }
 
-function decodeSLD(filePath, targetCount = 0, scale = 1) {
+function decodeSLD(filePath, targetCount = 0, scale = 1, specificFrame = -1) {
   const b = fs.readFileSync(filePath);
   if (b.toString("ascii", 0, 4) !== "SLDX") {
     throw new Error(`Not SLDX: ${filePath}`);
@@ -242,7 +243,9 @@ function decodeSLD(filePath, targetCount = 0, scale = 1) {
   const numFrames = b.readUInt16LE(6);
   const step = targetCount ? Math.max(1, Math.floor(numFrames / targetCount)) : 1;
   const wanted = new Set();
-  if (targetCount !== 1) {
+  if (specificFrame >= 0) {
+    wanted.add(Math.min(numFrames - 1, specificFrame));
+  } else if (targetCount !== 1) {
     for (let i = 0; i < numFrames && (!targetCount || wanted.size < targetCount); i += step) {
       wanted.add(i);
     }
@@ -260,10 +263,15 @@ function decodeSLD(filePath, targetCount = 0, scale = 1) {
     for (let bit = 0; bit < 5; bit++) {
       if (mask & (1 << bit)) {
         const len = b.readUInt32LE(pos);
-        const wantThisFrame = targetCount === 1 ? out.length === 0 : wanted.has(f);
+        const wantThisFrame =
+          specificFrame >= 0
+            ? f === specificFrame
+            : targetCount === 1
+              ? out.length === 0
+              : wanted.has(f);
         if (bit === 0 && wantThisFrame) {
           rgba = decodeMainLayer(b, pos, pos + len, cw, ch);
-          if (targetCount === 1) break;
+          if (targetCount === 1 || specificFrame >= 0) break;
         }
         pos += len;
         if (pos % 4 !== 0) pos += 4 - (pos % 4);
@@ -347,22 +355,52 @@ for (const name of uniqueTerrain) {
   }
   const buf = fs.readFileSync(ddsPath);
   const fourcc = buf.toString("ascii", 84, 88);
-  if (fourcc !== "DXT1" && fourcc !== "DXT5") {
+  const h = buf.readUInt32LE(12), w = buf.readUInt32LE(16), mips = Math.max(1, buf.readUInt32LE(28));
+  let rgba, chosenW, chosenH;
+
+  if (fourcc === "DXT1" || fourcc === "DXT5") {
+    const isDXT5 = fourcc === "DXT5";
+    let mw = w, mh = h, off = 128, chosen = { w, h, off };
+    for (let m = 0; m < mips; m++) {
+      if (mw >= TERRAIN_SIZE && mh >= TERRAIN_SIZE) chosen = { w: mw, h: mh, off };
+      off += Math.max(1, mw >> 2) * Math.max(1, mh >> 2) * (isDXT5 ? 16 : 8);
+      mw = Math.max(1, mw >> 1);
+      mh = Math.max(1, mh >> 1);
+    }
+    rgba = decodeDXT(buf, chosen.off, chosen.w, chosen.h, isDXT5);
+    chosenW = chosen.w;
+    chosenH = chosen.h;
+  } else if (fourcc === "DX10" && buf.readUInt32LE(128) === 98) {
+    // BC7_UNORM (16 bytes per 4×4 block, DX10 header ends at byte 148)
+    let mw = w, mh = h, off = 148, chosen = { w, h, off };
+    for (let m = 0; m < mips; m++) {
+      if (mw >= TERRAIN_SIZE && mh >= TERRAIN_SIZE) chosen = { w: mw, h: mh, off };
+      off += Math.max(1, (mw + 3) >> 2) * Math.max(1, (mh + 3) >> 2) * 16;
+      mw = Math.max(1, mw >> 1);
+      mh = Math.max(1, mh >> 1);
+    }
+    rgba = decodeBC7(buf, chosen.off, chosen.w, chosen.h);
+    chosenW = chosen.w;
+    chosenH = chosen.h;
+  } else if (buf.readUInt32LE(88) === 32 && buf.readUInt32LE(84) === 0) {
+    // Uncompressed 32-bit RGBA/BGRA
+    const rMask = buf.readUInt32LE(92);
+    const isBGRA = rMask === 0x00ff0000;
+    const raw = new Uint8Array(buf.subarray(128, 128 + w * h * 4));
+    if (isBGRA) {
+      for (let i = 0; i < raw.length; i += 4) {
+        const tmp = raw[i]; raw[i] = raw[i + 2]; raw[i + 2] = tmp;
+      }
+    }
+    rgba = raw;
+    chosenW = w;
+    chosenH = h;
+  } else {
     console.warn(`  [terrain] skipping unsupported format ${fourcc} for ${name}.dds`);
     continue;
   }
-  const h = buf.readUInt32LE(12), w = buf.readUInt32LE(16), mips = Math.max(1, buf.readUInt32LE(28));
-  const isDXT5 = fourcc === "DXT5";
-  let mw = w, mh = h, off = 128, chosen = { w, h, off };
-  for (let m = 0; m < mips; m++) {
-    if (mw >= TERRAIN_SIZE && mh >= TERRAIN_SIZE) chosen = { w: mw, h: mh, off };
-    off += Math.max(1, mw >> 2) * Math.max(1, mh >> 2) * (isDXT5 ? 16 : 8);
-    mw = Math.max(1, mw >> 1);
-    mh = Math.max(1, mh >> 1);
-  }
-  let rgba = decodeDXT(buf, chosen.off, chosen.w, chosen.h, isDXT5);
-  if (chosen.w !== TERRAIN_SIZE || chosen.h !== TERRAIN_SIZE) {
-    rgba = downsample(rgba, chosen.w, chosen.h, TERRAIN_SIZE, TERRAIN_SIZE);
+  if (chosenW !== TERRAIN_SIZE || chosenH !== TERRAIN_SIZE) {
+    rgba = downsample(rgba, chosenW, chosenH, TERRAIN_SIZE, TERRAIN_SIZE);
   }
   const webp = await encodeWebP(rgba, TERRAIN_SIZE, TERRAIN_SIZE, 82);
   fs.writeFileSync(path.join(TERRAIN_OUT, `${name}.webp`), webp);
@@ -375,6 +413,7 @@ console.log(`Terrain: ${tCount} textures at ${TERRAIN_SIZE}×${TERRAIN_SIZE} Web
 clearOldPngs(RES_OUT);
 const resourceSpecs = {
   gold: "n_mine_gold_x1.sld",
+  oysters: "n_oysters_x1.sld",
   stone: "n_mine_stone_x1.sld",
   forage: "n_forage_bush_x1.sld",
   forage_fruit: "n_forage_fruit_x1.sld",
@@ -448,7 +487,7 @@ for (const [key, fname] of Object.entries(treeSpecs)) {
     console.warn(`  [tree] missing ${fname}`);
     continue;
   }
-  const frames = decodeSLD(full, 4, TREE_SCALE);
+  const frames = decodeSLD(full, 999, TREE_SCALE);
   treeManifest.groups[key] = [];
   for (let idx = 0; idx < frames.length; idx++) {
     const fr = frames[idx];
@@ -570,7 +609,6 @@ const obsSpecs = {
   burned_building_puru: "s_burned_building_puru_x1.sld",
   huabiao_totem: "s_huabiao_totem_x1.sld",
   que_tower: "s_que_tower_x1.sld",
-  oysters: "n_oysters_x1.sld",
   mesopotamian_pillars: "s_mesopotamian_pillars_x1.sld",
   mesopotamian_garden: "s_mesopotamian_garden_x1.sld",
   archaic_fence: "s_archaic_fence_x1.sld",
@@ -648,6 +686,8 @@ const animalSpecs = {
   herd_pig: "a_herd_pig_idleA_x1.sld",
   herd_sheep: "a_herd_sheep_idleA_x1.sld",
   herd_turkey: "a_herd_turkey_idleA_x1.sld",
+  herd_horse: "a_hors_horse_idleA_x1.sld",
+  herd_donkey: "a_hors_donkey_idleA_x1.sld",
   // Huntables
   hunt_boar: "a_hunt_boar_idleA_x1.sld",
   hunt_chicken_a: "a_hunt_chicken_A_idleA_x1.sld",
@@ -701,6 +741,14 @@ const animalSpecs = {
   fish_shore: "a_fish_shore_underwater_x1.sld",
   fish_snapper: "a_fish_snapper_underwater_x1.sld",
   fish_tuna: "a_fish_tuna_underwater_x1.sld",
+  fish_dolphin: "a_fish_dolphin_underwater_x1.sld",
+  fish_whale: "a_fish_whale_underwater_x1.sld",
+};
+
+const animalFrameOverrides = {
+  fish_marlin: 45,  // frame 0 is an empty 8x8 block; frame 45 is the full 76x48 silhouette
+  fish_dolphin: 0,  // clear side-profile dolphin (frame 53 is top-down)
+  fish_whale: 114,  // largest underwater silhouette (88x48)
 };
 
 const animalManifest = {};
@@ -712,7 +760,7 @@ for (const [key, fname] of Object.entries(animalSpecs)) {
     console.warn(`  [animal] missing ${fname}`);
     continue;
   }
-  const decoded = decodeSLD(full, 1, 1);
+  const decoded = decodeSLD(full, 1, 1, animalFrameOverrides[key] ?? -1);
   if (!decoded.length) {
     console.warn(`  [animal] skipping empty frame ${fname}`);
     continue;

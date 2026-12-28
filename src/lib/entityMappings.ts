@@ -85,7 +85,7 @@ export const ENTITIES: Record<number, Entity> = {
   50: { name: "Farm", type: 0, class: 0, footprint: { w: 3, h: 3 } },
   51: { name: "Dock", type: 2, class: 3, footprint: { w: 3, h: 3 } }, // Imperial Age
   52: { name: "Royal Janissary", type: 5, class: 2 },
-  53: { name: "Fish", type: 0, class: 0 }, // Perch
+  53: { name: "Perch", type: 0, class: 0 },
   54: { name: "Projectile VOL", type: 0, class: 0 },
   55: { name: "Fishing Ship (Dead)", type: 0, class: 0 },
   56: { name: "Fisherman", type: 5, class: 2 }, // Male
@@ -101,7 +101,7 @@ export const ENTITIES: Record<number, Entity> = {
   66: { name: "Gold Mine", type: 2, class: 1, footprint: { w: 1, h: 1 } },
   67: { name: "Fortified Gate", type: 0, class: 5, footprint: { w: 2, h: 1 } }, // Ascending Open
   68: { name: "Mill", type: 2, class: 3, footprint: { w: 2, h: 2 } }, // Dark Age
-  69: { name: "Fish", type: 0, class: 0 }, // Shore
+  69: { name: "Shore Fish", type: 0, class: 0 },
   70: { name: "House", type: 2, class: 3, footprint: { w: 2, h: 2 } }, // Dark Age
   71: { name: "Town Center", type: 0, class: 0, footprint: { w: 4, h: 4 } }, // Feudal Age
   72: { name: "Palisade Wall", type: 2, class: 4, footprint: { w: 1, h: 1 } },
@@ -482,15 +482,15 @@ export const ENTITIES: Record<number, Entity> = {
   447: { name: "SHALW", type: 0, class: 0 },
   448: { name: "Scout Cavalry", type: 5, class: 2 },
   449: { name: "Scout Cavalry (Dead)", type: 0, class: 0 },
-  450: { name: "Great Fish", type: 0, class: 0 }, // Marlin
-  451: { name: "Great Fish", type: 0, class: 0 }, // Marlin
+  450: { name: "Marlin", type: 0, class: 0 },
+  451: { name: "Marlin", type: 0, class: 0 },
   452: { name: "Dolphin", type: 0, class: 0 },
   453: { name: "Ataulf", type: 5, class: 2 },
   454: { name: "DOLP5", type: 0, class: 0 },
-  455: { name: "Fish", type: 0, class: 0 }, // Dorado
-  456: { name: "Fish", type: 0, class: 0 }, // Salmon
-  457: { name: "Fish", type: 0, class: 0 }, // Tuna
-  458: { name: "Fish", type: 0, class: 0 }, // Snapper
+  455: { name: "Dorado", type: 0, class: 0 },
+  456: { name: "Salmon", type: 0, class: 0 },
+  457: { name: "Tuna", type: 0, class: 0 },
+  458: { name: "Snapper", type: 0, class: 0 },
   459: { name: "FISH5", type: 0, class: 0 },
   460: { name: "WHAL1", type: 0, class: 0 },
   461: { name: "WHAL2", type: 0, class: 0 },

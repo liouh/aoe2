@@ -1,9 +1,10 @@
-import { getTerrainTextureName, getTerrainWaterDepth } from "./terrainMappings";
+import { getTerrainTextureName, getTerrainWaterDepth, TERRAIN_TEXTURE_NAMES } from "./terrainMappings";
 import { withAssetVersion } from "./realisticAssetHashes";
 
 export interface TerrainTile {
   terrain_type?: number;
   elevation?: number;
+  unknown3?: number; // Secondary layer terrain ID (65535 when none)
 }
 
 const TEX_SIZE = 512;
@@ -83,6 +84,7 @@ precision highp sampler2DArray;
 
 uniform sampler2DArray uArt;
 uniform sampler2D uTiles;
+uniform sampler2D uOverlay;
 uniform vec2 uSize;
 uniform float uWet[${count}];
 
@@ -110,6 +112,11 @@ float kind(vec2 tile) {
   return floor(texelFetch(uTiles, c, 0).r * 255.0 + 0.5);
 }
 
+float overlayKind(vec2 tile) {
+  ivec2 c = ivec2(clamp(tile, vec2(0.0), uSize - 1.0));
+  return floor(texelFetch(uOverlay, c, 0).r * 255.0 + 0.5);
+}
+
 void main() {
   vec2 q = vMap - 0.5;
   vec2 i = floor(q);
@@ -120,21 +127,35 @@ void main() {
     (1.0 - f.x) * f.y,
     f.x * f.y
   );
-  vec4 id = vec4(
+  vec4 baseId = vec4(
     kind(i),
     kind(i + vec2(1.0, 0.0)),
     kind(i + vec2(0.0, 1.0)),
     kind(i + vec2(1.0, 1.0))
+  );
+  vec4 ovId = vec4(
+    overlayKind(i),
+    overlayKind(i + vec2(1.0, 0.0)),
+    overlayKind(i + vec2(0.0, 1.0)),
+    overlayKind(i + vec2(1.0, 1.0))
+  );
+  // Use each tile's overlay layer when present so seams between an overlay tile
+  // and a matching base tile (e.g. snow-on-grass next to snow) share the same ID.
+  vec4 id = vec4(
+    ovId.x < 254.5 ? ovId.x : baseId.x,
+    ovId.y < 254.5 ? ovId.y : baseId.y,
+    ovId.z < 254.5 ? ovId.z : baseId.z,
+    ovId.w < 254.5 ? ovId.w : baseId.w
   );
 
   vec2 dx = dFdx(vMap) / 10.0;
   vec2 dy = dFdy(vMap) / 10.0;
 
   vec4 depth = vec4(
-    uWet[int(id.x)],
-    uWet[int(id.y)],
-    uWet[int(id.z)],
-    uWet[int(id.w)]
+    uWet[int(baseId.x)],
+    uWet[int(baseId.y)],
+    uWet[int(baseId.z)],
+    uWet[int(baseId.w)]
   );
   float water = dot(near, depth);
 
@@ -196,16 +217,25 @@ export async function renderRealisticTerrain(
   const uniqueNames: string[] = [];
   const nameToLayer = new Map<string, number>();
   const tileLayers = new Uint8Array(sizeX * sizeY);
+  const overlayLayers = new Uint8Array(sizeX * sizeY);
+  overlayLayers.fill(255);
 
-  for (let i = 0; i < sizeX * sizeY; i++) {
-    const texName = getTerrainTextureName(tiles[i]?.terrain_type);
+  const registerTex = (texName: string): number => {
     let layer = nameToLayer.get(texName);
     if (layer === undefined) {
       layer = uniqueNames.length;
       nameToLayer.set(texName, layer);
       uniqueNames.push(texName);
     }
-    tileLayers[i] = layer;
+    return layer;
+  };
+
+  for (let i = 0; i < sizeX * sizeY; i++) {
+    tileLayers[i] = registerTex(getTerrainTextureName(tiles[i]?.terrain_type));
+    const ov = tiles[i]?.unknown3;
+    if (typeof ov === "number" && ov >= 0 && ov < TERRAIN_TEXTURE_NAMES.length) {
+      overlayLayers[i] = registerTex(getTerrainTextureName(ov));
+    }
   }
 
   const images = await Promise.all(uniqueNames.map(loadTextureImage));
@@ -223,7 +253,7 @@ export async function renderRealisticTerrain(
     return null;
   }
 
-  const maxDim = Math.min(4096, gl.getParameter(gl.MAX_VIEWPORT_DIMS)?.[0] ?? 4096);
+  const maxDim = Math.min(5760, gl.getParameter(gl.MAX_VIEWPORT_DIMS)?.[0] ?? 5760);
   const scale = Math.min(1, maxDim / Math.max(targetWidth, targetHeight));
   canvas.width = Math.max(1, Math.round(targetWidth * scale));
   canvas.height = Math.max(1, Math.round(targetHeight * scale));
@@ -373,8 +403,19 @@ export async function renderRealisticTerrain(
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 
+  const overlayTex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, overlayTex);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, sizeX, sizeY, 0, gl.RED, gl.UNSIGNED_BYTE, overlayLayers);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+
   gl.uniform1i(gl.getUniformLocation(prog, "uArt"), 0);
   gl.uniform1i(gl.getUniformLocation(prog, "uTiles"), 1);
+  gl.uniform1i(gl.getUniformLocation(prog, "uOverlay"), 2);
   gl.uniform2f(gl.getUniformLocation(prog, "uSize"), sizeX, sizeY);
   gl.uniform1fv(
     gl.getUniformLocation(prog, "uWet"),

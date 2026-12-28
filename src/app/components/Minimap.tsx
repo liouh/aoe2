@@ -6,8 +6,8 @@ import { Select, type SelectOption } from "./Select";
 import { Toggle } from "./Toggle";
 import { getTerrainColor } from "@/lib/terrainMappings";
 import { renderRealisticTerrain } from "@/lib/realisticTerrain";
-import { renderRealisticObjects } from "@/lib/realisticScene";
-import { ANIMAL_CLASSIC_COLORS, getAnimalInfo } from "@/lib/animalMappings";
+import { REALISTIC_OBJECTS_TOP_PAD_TILES, renderRealisticObjects } from "@/lib/realisticScene";
+import { ANIMAL_CLASSIC_COLORS, getAnimalBoxSize, getAnimalInfo } from "@/lib/animalMappings";
 import {
   getBuildingFootprint,
   isFarmId,
@@ -56,9 +56,9 @@ const MINIMAP_UNIT_BORDER_WIDTH_DESKTOP = 1.5;
 const MINIMAP_UNIT_FADE_SECONDS = 30;
 const MINIMAP_ACTIVE_GATHERPOINT_FADE_SECONDS = 120;
 
-const MINIMAP_FLARE_WIDTH = 3;
-const MINIMAP_FLARE_OUTLINE_WIDTH = 6;
-const MINIMAP_FLARE_SIZE = 8;
+const MINIMAP_FLARE_WIDTH = 2;
+const MINIMAP_FLARE_OUTLINE_WIDTH = 4.5;
+const MINIMAP_FLARE_SIZE = 6;
 const MINIMAP_FLARE_FADE_SECONDS = 60;
 
 const MINIMAP_TERRAIN_ELEVATION_STEP = 3;
@@ -67,7 +67,7 @@ const MINIMAP_TERRAIN_ALPHA = 1;
 const MINIMAP_TERRAIN_CONTOUR_WIDTH = 2.5;
 const MINIMAP_TERRAIN_HIGHLIGHT_PERCENT = 15;
 const MINIMAP_TERRAIN_SHADOW_PERCENT = -15;
-const BASE_TERRAIN_SCALE = 34;
+const BASE_TERRAIN_SCALE = 48;
 
 const MINIMAP_GRID_WIDTH = 0.5;
 const MINIMAP_GRID_COLOR = "rgba(255, 255, 255, 0.15)";
@@ -287,7 +287,18 @@ export function Minimap({
         ? initMap.get("initial_object_instances")
         : initMap?.initial_object_instances;
     if (!Array.isArray(initObjs)) return [];
-    const list: Array<{ x: number; y: number; name: string; color: string; group: string }> = [];
+    const list: Array<{
+      x: number;
+      y: number;
+      startX: number;
+      startY: number;
+      size: number;
+      centerX: number;
+      centerY: number;
+      name: string;
+      color: string;
+      group: string;
+    }> = [];
     for (const obj of initObjs) {
       if (obj?.player_id !== 0) continue;
       if (typeof obj.x !== "number" || typeof obj.y !== "number") continue;
@@ -296,12 +307,21 @@ export function Minimap({
       const rawName = getEntityName(obj.object_type_id) ?? info.group;
       const groupLabel =
         info.group === "herdable" ? "Herdable"
-        : info.group === "huntable" ? "Huntable"
-        : info.group === "predator" ? "Predator"
-        : "Fish";
+          : info.group === "huntable" ? "Huntable"
+            : info.group === "predator" ? "Predator"
+              : info.group === "fish" ? "Fish"
+                : "Other";
+      const size = getAnimalBoxSize(info);
+      const startX = size === 1 ? Math.floor(obj.x) : Math.floor(obj.x - size / 2);
+      const startY = size === 1 ? Math.floor(obj.y) : Math.floor(obj.y - size / 2);
       list.push({
         x: obj.x,
         y: obj.y,
+        startX,
+        startY,
+        size,
+        centerX: startX + size / 2,
+        centerY: startY + size / 2,
         name: rawName,
         color: ANIMAL_CLASSIC_COLORS[info.group],
         group: groupLabel,
@@ -412,9 +432,9 @@ export function Minimap({
           className="w-[100px]"
         />
       </div>
-      <div className="ml-1.5">
+      <div className="ml-1.5 mt-1">
         <Toggle
-          label="Realistic terrain"
+          label="Realistic map"
           checked={realisticMode}
           onChange={setRealisticMode}
         />
@@ -528,22 +548,40 @@ export function Minimap({
     }
 
     if (showAnimals && animalEntries.length > 0) {
-      const hitRadius = Math.max(0.85, 8 / isoScale);
-      let closest: (typeof animalEntries)[number] | null = null;
-      let closestDist = hitRadius;
+      // Match the full shadow/outline tile box first, with a screen-space radius
+      // fallback when zoomed far out so tiny dots remain easy to hover.
+      const hitRadius = Math.max(0.5, 8 / isoScale);
+      let closestBox: (typeof animalEntries)[number] | null = null;
+      let closestBoxDist = Infinity;
+      let closestRadius: (typeof animalEntries)[number] | null = null;
+      let closestRadiusDist = hitRadius;
       for (const a of animalEntries) {
+        if (
+          gameX >= a.startX &&
+          gameX < a.startX + a.size &&
+          gameY >= a.startY &&
+          gameY < a.startY + a.size
+        ) {
+          const d = Math.hypot(gameX - a.centerX, gameY - a.centerY);
+          if (d < closestBoxDist) {
+            closestBoxDist = d;
+            closestBox = a;
+          }
+          continue;
+        }
         const d = Math.hypot(gameX - a.x, gameY - a.y);
-        if (d < closestDist) {
-          closestDist = d;
-          closest = a;
+        if (d < closestRadiusDist) {
+          closestRadiusDist = d;
+          closestRadius = a;
         }
       }
-      if (closest) {
+      const match = closestBox ?? closestRadius;
+      if (match) {
         setHoveredEntity({
-          name: closest.name,
+          name: match.name,
           playerId: 0,
           type: "animal",
-          color: closest.color,
+          color: match.color,
         });
         setTooltipPos({ x: clientX, y: clientY });
         return;
@@ -575,6 +613,7 @@ export function Minimap({
     activePointersRef.current.clear();
     pinchStateRef.current = null;
     setMinimapViewFilters(DEFAULT_LAYERS);
+    setRealisticMode(true);
     setHoveredEntity(null);
     iconCacheRef.current.clear();
     terrainCanvasRef.current = null;
@@ -1118,8 +1157,11 @@ export function Minimap({
     const sizeX = mapInfo?.size_x ?? matchInfo?.mapSizeId ?? 120;
     const sizeY = mapInfo?.size_y ?? matchInfo?.mapSizeId ?? 120;
     const mapSpan = Math.max(sizeX, sizeY);
+    const MINIMAP_TOP_MARGIN = isFullscreen
+      ? Math.max(32, Math.round(bounds.height * 0.045))
+      : 16;
     const widthScale = (bounds.width - 2) / mapSpan;
-    const heightScale = bounds.height / (mapSpan * 0.5);
+    const heightScale = (bounds.height - MINIMAP_TOP_MARGIN) / (mapSpan * 0.5);
     const isoScale = Math.max(
       1,
       Math.min(widthScale, heightScale) * mapZoom
@@ -1131,7 +1173,7 @@ export function Minimap({
     const isoOriginX = bounds.width * 0.5 + effectivePan.x;
     const diamondHeight = mapSpan * isoScale * 0.5;
     const isoOriginY =
-      (bounds.height - diamondHeight) / 2 + effectivePan.y;
+      (bounds.height + MINIMAP_TOP_MARGIN - diamondHeight) / 2 + effectivePan.y;
 
     const toCanvas = (x: number, y: number) => {
       const rx = y;
@@ -1141,7 +1183,7 @@ export function Minimap({
       return { x: isoX, y: isoY };
     };
 
-    const offScale = Math.min(BASE_TERRAIN_SCALE, 4096 / Math.max(1, (sizeX! + sizeY!) * 0.5));
+    const offScale = Math.min(BASE_TERRAIN_SCALE, 5760 / Math.max(1, (sizeX! + sizeY!) * 0.5));
     const terrainWidth = Math.max(1, Math.round((sizeX! + sizeY!) * offScale * 0.5));
     const terrainHeight = Math.max(1, Math.round((sizeX! + sizeY!) * offScale * 0.25));
     const offOriginX = sizeX! * offScale * 0.5;
@@ -1524,14 +1566,21 @@ export function Minimap({
           if (typeof obj.x !== "number" || typeof obj.y !== "number") continue;
           const info = getAnimalInfo(obj.object_type_id);
           if (!info) continue;
-          const pt = toOffscreen(obj.x, obj.y);
-          const radius = info.group === "fish" ? offScale * 0.24 : info.group === "predator" ? offScale * 0.26 : offScale * 0.28;
+          const size = getAnimalBoxSize(info);
+          const pt =
+            info.group === "fish"
+              ? toOffscreen(
+                  (size === 1 ? Math.floor(obj.x) : Math.floor(obj.x - size / 2)) + size / 2,
+                  (size === 1 ? Math.floor(obj.y) : Math.floor(obj.y - size / 2)) + size / 2
+                )
+              : toOffscreen(obj.x, obj.y);
+          const radius = offScale * 0.24;
           actx.beginPath();
-          actx.arc(pt.x, pt.y, Math.max(1.8, radius), 0, Math.PI * 2);
+          actx.arc(pt.x, pt.y, Math.max(1.5, radius), 0, Math.PI * 2);
           actx.fillStyle = ANIMAL_CLASSIC_COLORS[info.group];
           actx.fill();
           actx.strokeStyle = "rgba(0,0,0,0.65)";
-          actx.lineWidth = Math.max(0.75, offScale * 0.06);
+          actx.lineWidth = Math.max(0.75, offScale * 0.05);
           actx.stroke();
         }
       }
@@ -1553,12 +1602,13 @@ export function Minimap({
       cachedCanvas: HTMLCanvasElement | null,
       visible: boolean,
       logicalWidth?: number,
-      logicalHeight?: number
+      logicalHeight?: number,
+      topPadTiles = 0
     ) => {
       if (!visible || !cachedCanvas || !sizeX || !sizeY) return;
       try {
         const dx = isoOriginX - (offOriginX * isoScale / offScale);
-        const dy = isoOriginY;
+        const dy = isoOriginY - topPadTiles * isoScale;
         const dw = (logicalWidth ?? cachedCanvas.width) * isoScale / offScale;
         const dh = (logicalHeight ?? cachedCanvas.height) * isoScale / offScale;
 
@@ -1578,7 +1628,8 @@ export function Minimap({
         realisticObjectsCanvasRef.current,
         showObstacles || showResources || showRelics || showAnimals,
         terrainWidth,
-        terrainHeight
+        terrainHeight + REALISTIC_OBJECTS_TOP_PAD_TILES * offScale,
+        REALISTIC_OBJECTS_TOP_PAD_TILES
       );
     } else {
       drawCachedCanvas(obstacleCanvasRef.current, showObstacles);
@@ -2165,7 +2216,7 @@ export function Minimap({
     realisticTerrainVersion,
     showObstacles,
     mapCliffs,
-  cliffFacets,
+    cliffFacets,
     showGatherpoints,
     showFlares,
     moveEvents,
@@ -2191,7 +2242,7 @@ export function Minimap({
       style={isFullscreen ? { border: "none", outline: "none", boxShadow: "none" } : {}}
     >
       {(isFullscreen || (!loading && !error)) && (
-        <div className="flex md:hidden items-center justify-between gap-2">
+        <div className="flex md:hidden items-start justify-between gap-2">
           {!error && (
             <div className="flex items-center gap-2">
               {filters}
@@ -2201,7 +2252,7 @@ export function Minimap({
         </div>
       )}
       <div
-        className={`minimap-canvas-viewport relative w-full ${isFullscreen ? "flex-1 min-h-0 mx-auto" : "aspect-[2/1]"
+        className={`minimap-canvas-viewport relative w-full ${isFullscreen ? "flex-1 min-h-0 mx-auto" : "box-content pt-4 aspect-[2/1]"
           }`}
         ref={mapContainerRef}
         style={{

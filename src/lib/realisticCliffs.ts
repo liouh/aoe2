@@ -48,6 +48,13 @@ function isCliffTypeId(typeId: number): boolean {
   return false;
 }
 
+const TREE_FACET_IDS = new Set([
+  302, 348, 349, 350, 351, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408,
+  409, 410, 411, 413, 414, 768, 1051, 1052, 1053, 1054, 1063, 1144, 1146, 1248,
+  1249, 1250, 1347, 1348, 1349, 1350, 1717, 1984, 2016, 2017, 2025, 2027, 2028,
+  2529, 2567, 2570, 2580, 2583, 2731, 2732, 2733,
+]);
+
 const OBSTACLE_ID_TO_KEY: Record<number, string> = {
   // Mountains
   310: "mountain_01",
@@ -120,7 +127,7 @@ export async function extractCliffFacets(buffer: ArrayBuffer): Promise<Record<nu
       if (view.getUint8(i - 18) !== 10) continue; // object_kind === 10
       if (view.getUint8(i - 17) !== 0) continue;  // player_id === 0 (gaia)
       const typeId = view.getUint16(i - 16, true);
-      if (!isCliffTypeId(typeId)) continue;
+      if (!isCliffTypeId(typeId) && !TREE_FACET_IDS.has(typeId)) continue;
 
       const x = view.getFloat32(i + 5, true);
       const y = view.getFloat32(i + 9, true);
