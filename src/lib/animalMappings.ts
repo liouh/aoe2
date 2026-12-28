@@ -8,7 +8,7 @@ export interface AnimalInfo {
 export const ANIMAL_CLASSIC_COLORS: Record<AnimalGroup, string> = {
   herdable: "#f5f5dc", // cream
   lurable: "#fb923c",  // bright orange
-  pushable: "#a855f7", // violet
+  pushable: "#d4a373", // soft tan
   huntable: "#d4a373", // soft tan (non-pushable small huntables)
   predator: "#b91c1c", // deep red
   fish: "#67e8f9",     // bright aqua

@@ -308,11 +308,11 @@ export function Minimap({
       const rawName = getEntityName(obj.object_type_id) ?? info.group;
       const groupLabel =
         info.group === "herdable" ? "Herdable animal"
-          : info.group === "lurable" ? "Lurable hunt"
-            : info.group === "pushable" ? "Pushable hunt"
+          : info.group === "lurable" ? "Huntable animal (lurable)"
+            : info.group === "pushable" ? "Huntable animal (pushable)"
               : info.group === "huntable" ? "Huntable animal"
                 : info.group === "predator" ? "Predator animal"
-                  : info.group === "fish" ? "Fish"
+                  : info.group === "fish" ? "Marine animal"
                     : info.group === "gold" ? "Gold source"
                       : "Decorative animal";
       const size = getAnimalBoxSize(info);
