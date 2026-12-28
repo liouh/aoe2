@@ -838,8 +838,10 @@ export async function renderRealisticObjects(opts: {
       const fr = animalManifest?.[item.key];
       const img = animalImages.get(item.key);
       if (!fr || !img) {
+        const rx = Math.max(2.2, effScale * 0.28);
+        const ry = Math.max(1.4, effScale * 0.17);
         ctx.beginPath();
-        ctx.arc(item.sx, item.sy, Math.max(2, effScale * 0.25), 0, Math.PI * 2);
+        ctx.ellipse(item.sx, item.sy, rx, ry, 0, 0, Math.PI * 2);
         ctx.fillStyle = ANIMAL_CLASSIC_COLORS[item.group];
         ctx.fill();
         ctx.strokeStyle = "rgba(0,0,0,0.6)";

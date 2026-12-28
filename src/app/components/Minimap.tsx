@@ -205,6 +205,7 @@ export function Minimap({
     type: "unit" | "building" | "animal";
     anchorKey?: string;
     color?: string;
+    subtitle?: string;
   } | null>(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -306,11 +307,11 @@ export function Minimap({
       if (!info) continue;
       const rawName = getEntityName(obj.object_type_id) ?? info.group;
       const groupLabel =
-        info.group === "herdable" ? "Herdable"
-          : info.group === "huntable" ? "Huntable"
-            : info.group === "predator" ? "Predator"
+        info.group === "herdable" ? "Herdable animal"
+          : info.group === "huntable" ? "Huntable animal"
+            : info.group === "predator" ? "Predator animal"
               : info.group === "fish" ? "Fish"
-                : "Other";
+                : "Other animal";
       const size = getAnimalBoxSize(info);
       const startX = size === 1 ? Math.floor(obj.x) : Math.floor(obj.x - size / 2);
       const startY = size === 1 ? Math.floor(obj.y) : Math.floor(obj.y - size / 2);
@@ -582,6 +583,7 @@ export function Minimap({
           playerId: 0,
           type: "animal",
           color: match.color,
+          subtitle: match.group,
         });
         setTooltipPos({ x: clientX, y: clientY });
         return;
@@ -1570,13 +1572,14 @@ export function Minimap({
           const pt =
             info.group === "fish"
               ? toOffscreen(
-                  (size === 1 ? Math.floor(obj.x) : Math.floor(obj.x - size / 2)) + size / 2,
-                  (size === 1 ? Math.floor(obj.y) : Math.floor(obj.y - size / 2)) + size / 2
-                )
+                (size === 1 ? Math.floor(obj.x) : Math.floor(obj.x - size / 2)) + size / 2,
+                (size === 1 ? Math.floor(obj.y) : Math.floor(obj.y - size / 2)) + size / 2
+              )
               : toOffscreen(obj.x, obj.y);
-          const radius = offScale * 0.24;
+          const rx = Math.max(1.8, offScale * 0.28);
+          const ry = Math.max(1.2, offScale * 0.17);
           actx.beginPath();
-          actx.arc(pt.x, pt.y, Math.max(1.5, radius), 0, Math.PI * 2);
+          actx.ellipse(pt.x, pt.y, rx, ry, 0, 0, Math.PI * 2);
           actx.fillStyle = ANIMAL_CLASSIC_COLORS[info.group];
           actx.fill();
           actx.strokeStyle = "rgba(0,0,0,0.65)";
@@ -2581,8 +2584,10 @@ export function Minimap({
               <span className="font-bold text-[color:var(--foreground)]">{hoveredEntity.name}</span>
             </div>
             <div className="mt-0.5 font-medium text-[color:var(--foreground)] opacity-80">
-              {hoveredEntity.playerId !== undefined && (
-                <>{players.find((p) => p.id === hoveredEntity.playerId)?.name ?? (hoveredEntity.playerId === 0 ? "Gaia" : "")}</>
+              {hoveredEntity.subtitle ?? (
+                hoveredEntity.playerId !== undefined
+                  ? (players.find((p) => p.id === hoveredEntity.playerId)?.name ?? (hoveredEntity.playerId === 0 ? "Gaia" : ""))
+                  : ""
               )}
             </div>
           </div>
