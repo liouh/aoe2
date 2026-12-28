@@ -167,7 +167,7 @@ void main() {
 
   vec3 ground = sum / max(total, 1e-9);
 
-  // 2. Blend secondary terrain layer overlay (50% land, 30% water, 80% roads)
+  // 2. Blend secondary terrain layer overlay (patchy land/roads, smooth 30% water)
   vec3 ovSum = vec3(0.0);
   float ovTotal = 0.0;
   float ovCov = 0.0;
@@ -186,9 +186,26 @@ void main() {
     ovRoad += near[k] * uRoad[int(ovId[k])];
   }
   if (ovTotal > 0.0) {
-    float roadFrac = clamp(ovRoad / max(ovCov, 0.001), 0.0, 1.0);
-    float strength = mix(mix(0.50, 0.30, clamp(water, 0.0, 1.0)), 0.80, roadFrac);
-    ground = mix(ground, ovSum / ovTotal, clamp(ovCov, 0.0, 1.0) * strength);
+    // Count base neighbors whose texture already matches an active overlay ID so
+    // transitions into a solid chunk of the same terrain have no visible border.
+    float matchCov = ovCov;
+    for (int k = 0; k < 4; k++) {
+      if (ovId[k] < 254.5) continue;
+      if (any(equal(ovId, vec4(baseId[k])))) matchCov += near[k];
+    }
+    vec3 ovColor = ovSum / ovTotal;
+    if (water > 0.0) {
+      ground = mix(ground, ovColor, clamp(ovCov, 0.0, 1.0) * 0.30);
+    } else {
+      float roadFrac = clamp(ovRoad / max(ovCov, 0.001), 0.0, 1.0);
+      float patchNoise = 0.50 * noise(vMap * 1.4 + 7.3)
+                       + 0.30 * noise(vMap * 3.8 + 23.1)
+                       + 0.20 * noise(vMap * 9.5 + 51.7);
+      float target = mix(0.50, 0.80, roadFrac);
+      float edge = 1.0 - target;
+      float ovMask = smoothstep(edge - 0.14, edge + 0.14, patchNoise) * clamp(matchCov, 0.0, 1.0);
+      ground = mix(ground, ovColor, ovMask);
+    }
   }
 
   // Sun positioned to the right (~3 o'clock / screen-right).
