@@ -49,6 +49,7 @@ const MINIMAP_FARMS_OUTLINE_ALPHA = 0.3;
 const MINIMAP_BUILDING_HOVER_WIDTH = 3;
 
 const MINIMAP_UNIT_ALPHA = 0.8;
+const MINIMAP_UNIT_LINE_ALPHA = 0.2;
 const MINIMAP_UNIT_RADIUS_MOBILE = 2;
 const MINIMAP_UNIT_RADIUS_DESKTOP = 4;
 const MINIMAP_UNIT_BORDER_WIDTH_MOBILE = 0.5;
@@ -1149,17 +1150,32 @@ export function Minimap({
     () => {
       const sizeX = mapInfo?.size_x ?? 120;
       const sizeY = mapInfo?.size_y ?? 120;
-      return events.filter(
-        (event) =>
-          event.category === "move" &&
-          event.x !== undefined &&
-          event.y !== undefined &&
-          event.x >= 0 &&
-          event.y >= 0 &&
-          event.x <= sizeX &&
-          event.y <= sizeY &&
-          event.playerId !== undefined
-      );
+      const lastSelectedByPlayer = new Map<number, number[]>();
+      const out: TimelineEvent[] = [];
+      for (const event of events) {
+        if (event.playerId === undefined) continue;
+        if (event.unitIds && event.unitIds.length > 0 && (event.type === "Move" || event.type === "Interact")) {
+          lastSelectedByPlayer.set(event.playerId, event.unitIds);
+        }
+        if (
+          event.category !== "move" ||
+          event.x === undefined ||
+          event.y === undefined ||
+          event.x < 0 ||
+          event.y < 0 ||
+          event.x > sizeX ||
+          event.y > sizeY
+        ) {
+          continue;
+        }
+        if ((!event.unitIds || event.unitIds.length === 0) && (event.raw as any)?.selected === -1) {
+          const prev = lastSelectedByPlayer.get(event.playerId);
+          out.push(prev && prev.length > 0 ? { ...event, unitIds: prev } : event);
+        } else {
+          out.push(event);
+        }
+      }
+      return out;
     },
     [events, mapInfo]
   );
@@ -2069,22 +2085,68 @@ export function Minimap({
     const borderWidth = isMobile ? MINIMAP_UNIT_BORDER_WIDTH_MOBILE : MINIMAP_UNIT_BORDER_WIDTH_DESKTOP;
 
     if (showUnits) {
+      const visibleMoves: Array<{
+        event: (typeof moveEvents)[number];
+        pos: { x: number; y: number };
+        fade: number;
+      }> = [];
       for (let i = moveEvents.length - 1; i >= 0; i--) {
         const event = moveEvents[i];
         if (event.time > selectedTime) continue;
         const age = selectedTime - event.time;
         if (age > MINIMAP_UNIT_FADE_SECONDS) break;
-
         if (event.x === undefined || event.y === undefined) continue;
 
         const progress = Math.min(1, age / MINIMAP_UNIT_FADE_SECONDS);
-        const alpha = Math.max(0, MINIMAP_UNIT_ALPHA * (1 - Math.pow(progress, 5)));
-        const pos = toCanvas(event.x, event.y);
+        const fade = Math.max(0, 1 - Math.pow(progress, 5));
+        visibleMoves.push({ event, pos: toCanvas(event.x, event.y), fade });
+      }
+      visibleMoves.reverse();
 
+      // Connect consecutive move dots that share any unit ID (handles splits & merges).
+      const lastMoveByUnit = new Map<string, number>();
+      const hasOutgoingEdge = new Set<number>();
+      const baseLineWidth = radius * 2;
+      context.lineCap = "round";
+      for (let idx = 0; idx < visibleMoves.length; idx++) {
+        const { event, pos, fade } = visibleMoves[idx];
+        const unitIds = event.unitIds;
+        if (!unitIds || unitIds.length === 0) continue;
+
+        const pid = event.playerId ?? 0;
+        const connectedFrom = new Map<number, number>();
+        for (const uid of unitIds) {
+          const key = `${pid}:${uid}`;
+          const prevIdx = lastMoveByUnit.get(key);
+          if (prevIdx !== undefined && prevIdx !== idx) {
+            connectedFrom.set(prevIdx, (connectedFrom.get(prevIdx) ?? 0) + 1);
+          }
+          lastMoveByUnit.set(key, idx);
+        }
+
+        if (connectedFrom.size > 0) {
+          context.strokeStyle = getPlayerColor(event.playerId);
+          for (const [prevIdx, sharedCount] of connectedFrom) {
+            const prev = visibleMoves[prevIdx];
+            hasOutgoingEdge.add(prevIdx);
+            if (Math.hypot(pos.x - prev.pos.x, pos.y - prev.pos.y) < 1) continue;
+            context.lineWidth = baseLineWidth * (1 + Math.log10(sharedCount));
+            context.globalAlpha = Math.min(prev.fade, fade) * MINIMAP_UNIT_LINE_ALPHA;
+            context.beginPath();
+            context.moveTo(prev.pos.x, prev.pos.y);
+            context.lineTo(pos.x, pos.y);
+            context.stroke();
+          }
+        }
+      }
+
+      for (let idx = 0; idx < visibleMoves.length; idx++) {
+        if (hasOutgoingEdge.has(idx)) continue;
+        const { event, pos, fade } = visibleMoves[idx];
         const numUnits = event.unitIds?.length || 1;
         const scaledRadius = radius * (1 + Math.log10(numUnits));
 
-        context.globalAlpha = alpha;
+        context.globalAlpha = fade * MINIMAP_UNIT_ALPHA;
         context.beginPath();
         context.fillStyle = getPlayerColor(event.playerId);
         context.arc(pos.x, pos.y, scaledRadius, 0, Math.PI * 2);
@@ -2110,7 +2172,7 @@ export function Minimap({
         if (event.x === undefined || event.y === undefined) continue;
 
         const progress = Math.min(1, age / fadeSeconds);
-        const alpha = Math.max(0, MINIMAP_UNIT_ALPHA * (1 - Math.pow(progress, 10)));
+        const alpha = Math.max(0, 1 - Math.pow(progress, 10));
         const pos = toCanvas(event.x, event.y);
 
         context.globalAlpha = alpha;
