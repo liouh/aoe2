@@ -733,13 +733,13 @@ export function Minimap({
       return;
     }
 
-    // When full trees are selected and not yet rendered, show a fast pass with small
-    // trees first so the map appears quickly, then swap in full trees once loaded.
+    // Only preload with small trees on initial load (no objects canvas yet);
+    // subsequent layer toggles render the selected tree mode directly in one pass.
     const shouldPreloadSmall =
       needObjects &&
+      !realisticObjectsCanvasRef.current &&
       !smallTrees &&
-      showResources &&
-      realisticObjectsKeyRef.current !== `${baseObjectsKey}1`;
+      showResources;
     const firstPassSmallTrees = smallTrees || shouldPreloadSmall;
 
     let cancelled = false;
