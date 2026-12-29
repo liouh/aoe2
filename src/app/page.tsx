@@ -156,6 +156,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [loadingStep, setLoadingStep] = useState(0);
   const [activeTab, setActiveTab] = useState<"game" | "stats" | "timeline">("game");
+  const [timelinePlayerRequest, setTimelinePlayerRequest] = useState<{ id: number; key: number } | null>(null);
   const [replayUrl, setReplayUrl] = useState("");
   const [showUrlInput, setShowUrlInput] = useState(false);
   const handleCachedCanvasesReady = useCallback(async () => {
@@ -164,7 +165,10 @@ export default function Home() {
     setLoading(false);
   }, []);
 
-  const handleTabChange = (tab: "game" | "stats" | "timeline") => {
+  const handleTabChange = (tab: "game" | "stats" | "timeline", playerId?: number) => {
+    if (tab === "timeline" && playerId !== undefined) {
+      setTimelinePlayerRequest((prev) => ({ id: playerId, key: (prev?.key ?? 0) + 1 }));
+    }
     setActiveTab(tab);
     setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
   };
@@ -172,6 +176,7 @@ export default function Home() {
   const unloadReplay = () => {
     setReplayData(null);
     setVisitedTabs(new Set(["game"]));
+    setTimelinePlayerRequest(null);
     resetGameState();
   };
 
@@ -561,6 +566,7 @@ export default function Home() {
                     selectedTime={selectedTime}
                     getPlayerColor={getPlayerColor}
                     formatClock={formatClock}
+                    focusPlayerRequest={timelinePlayerRequest}
                   />
                 </div>
               )}

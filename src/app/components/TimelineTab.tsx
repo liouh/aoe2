@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { Select, type SelectOption } from "./Select";
 import { Toggle } from "./Toggle";
 import { PlayerHeader } from "./PlayerHeader";
@@ -128,6 +128,7 @@ interface TimelineTabProps {
   selectedTime: number;
   getPlayerColor: (playerId?: number) => string;
   formatClock: (seconds: number) => string;
+  focusPlayerRequest?: { id: number; key: number } | null;
 }
 
 export function TimelineTab({
@@ -138,6 +139,7 @@ export function TimelineTab({
   selectedTime,
   getPlayerColor,
   formatClock,
+  focusPlayerRequest,
 }: TimelineTabProps) {
   const defaultLeft = useMemo(() => {
     if (players.length > 0) return `player-${players[0].id}`;
@@ -200,6 +202,23 @@ export function TimelineTab({
 
     return [...playerOptions, ...presetOptions];
   }, [players, getPlayerColor]);
+
+  const selectLeft = useCallback((value: string) => {
+    setSelectedLeft(value);
+    if (value === rightSelection && selectOptions.length > 1) {
+      const alternate = selectOptions.find((o) => o.id !== value)?.id ?? value;
+      setSelectedRight(alternate);
+    }
+  }, [rightSelection, selectOptions]);
+
+  const lastFocusKeyRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!focusPlayerRequest || lastFocusKeyRef.current === focusPlayerRequest.key) return;
+    lastFocusKeyRef.current = focusPlayerRequest.key;
+    const target = `player-${focusPlayerRequest.id}`;
+    if (!players.some((p) => p.id === focusPlayerRequest.id)) return;
+    selectLeft(target);
+  }, [focusPlayerRequest, players, selectLeft]);
 
   // Compute maximum timestamp for currently selected presets and duration so timeline scales seamlessly
   const timelineDuration = useMemo(() => {
@@ -304,6 +323,8 @@ export function TimelineTab({
           civ: preset.description,
           ageTimings: preset.ageTimings,
           tcBusySpans: presetSpans,
+          tcIdleEnd: undefined as number | undefined,
+          resignTime: undefined as number | undefined,
           ...filterAndConsolidate(preset.events),
         };
       }
@@ -322,6 +343,8 @@ export function TimelineTab({
         civ: getCivName(player.civId),
         ageTimings: stats?.ageTimings ?? {},
         tcBusySpans: stats?.tcBusySpans ?? [],
+        tcIdleEnd: stats?.tcIdleEnd,
+        resignTime: stats?.resignTime,
         ...filterAndConsolidate(pe),
       };
     };
@@ -344,7 +367,7 @@ export function TimelineTab({
     const col = columnData[index];
     if (!col) return null;
 
-    const { research, builds, trains, name, color, civ, ageTimings, tcBusySpans } = col;
+    const { research, builds, trains, name, color, civ, ageTimings, tcBusySpans, tcIdleEnd, resignTime } = col;
     const displaySpans = (tcBusySpans ?? []).flatMap((span, i, arr) => {
       const prevEnd = i === 0 ? 0 : arr[i - 1].end;
       const idleGap = span.start - prevEnd;
@@ -360,6 +383,18 @@ export function TimelineTab({
         ]
         : [{ ...span, idle: false }];
     });
+    if (tcIdleEnd !== undefined) {
+      const lastEnd = tcBusySpans && tcBusySpans.length > 0 ? tcBusySpans[tcBusySpans.length - 1].end : 0;
+      const trailingIdle = tcIdleEnd - lastEnd;
+      if (trailingIdle >= 5) {
+        displaySpans.push({
+          start: lastEnd,
+          end: tcIdleEnd,
+          label: `Idle for ${Math.round(trailingIdle)}s`,
+          idle: true,
+        });
+      }
+    }
 
     const renderRow = (
       event: TimelineEvent & { label?: string; hasMilitary?: boolean; hasMarket?: boolean },
@@ -406,11 +441,7 @@ export function TimelineTab({
                 iconOnly
                 onSelect={(value) => {
                   if (index === 0) {
-                    setSelectedLeft(value);
-                    if (value === rightSelection && selectOptions.length > 1) {
-                      const alternate = selectOptions.find((o) => o.id !== value)?.id ?? value;
-                      setSelectedRight(alternate);
-                    }
+                    selectLeft(value);
                   } else {
                     setSelectedRight(value);
                     if (value === leftSelection && selectOptions.length > 1) {
@@ -496,6 +527,23 @@ export function TimelineTab({
                 </div>
               );
             })}
+
+            {/* Resign Marker */}
+            {resignTime !== undefined && (
+              <div
+                key={`resign-${selectionId}`}
+                className="absolute left-0 w-full flex items-center -translate-y-1/2 pointer-events-none z-10"
+                style={{ top: `${(resignTime / Math.max(timelineDuration, 1)) * 100}%` }}
+              >
+                <div className="absolute left-0 top-1/2 w-full border-t border-dashed border-red-500/60" />
+                <div
+                  className="relative -translate-x-full bg-red-500/90 text-white w-6 h-6 flex items-center justify-center rounded-sm text-xs shadow-sm ring-2 ring-[color:var(--panel)] pointer-events-auto"
+                  title={`Resigned @ ${formatClock(resignTime)}`}
+                >
+                  💀
+                </div>
+              </div>
+            )}
 
             <div
               className="absolute left-0 w-full pointer-events-none z-20"

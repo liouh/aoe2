@@ -37,7 +37,7 @@ interface GameTabProps {
   formatClock: (seconds: number) => string;
   duration?: number;
   onSeek?: (seconds: number) => void;
-  onSwitchTab?: (tab: "game" | "stats" | "timeline") => void;
+  onSwitchTab?: (tab: "game" | "stats" | "timeline", playerId?: number) => void;
 }
 
 export function GameTab({
@@ -206,6 +206,11 @@ export function GameTab({
     [timelineStats]
   );
 
+  const hasFeudalAge = useMemo(
+    () => timelineStats.some((s) => s.feudalAgeIdleTc !== undefined),
+    [timelineStats]
+  );
+
   const matchFormat = useMemo(() => {
     if (!players || players.length === 0) return "";
 
@@ -370,23 +375,50 @@ export function GameTab({
                     </div>
                     {((stats?.ageTimings && Object.keys(stats.ageTimings).length > 0) || hasDarkAge) ? (
                       <div className="flex flex-col gap-1">
-                        {hasDarkAge && (
-                          <div className="flex items-center justify-between gap-1 pb-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onSwitchTab?.("timeline");
-                              }}
-                              className="text-xs text-[color:var(--muted)] hover:text-[color:var(--foreground)] hover:underline shrink-0 text-left cursor-pointer transition-colors"
-                              title="View in timeline"
-                            >
-                              Dark Age TC idle time
-                            </button>
-                            <span className="text-xs tabular-nums bg-[color:var(--badge-bg)] px-1.5 py-0.5 rounded text-[color:var(--muted)] inline-flex items-center">
-                              <span className="text-[color:var(--foreground)]">
-                                {stats?.darkAgeIdleTc !== undefined ? `${stats.darkAgeIdleTc}s` : "—"}
-                              </span>
-                            </span>
+                        {(hasDarkAge || hasFeudalAge) && (
+                          <div className={`flex flex-col gap-1 ${stats?.ageTimings && Object.keys(stats.ageTimings).length > 0 ? "-mx-4 px-4 border-b border-[color:var(--divider)] pb-2 mb-1" : "pb-1"}`}>
+                            {hasDarkAge && (
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-xs text-[color:var(--muted)] shrink-0">
+                                  Dark Age idle TC
+                                </span>
+                                {stats?.darkAgeIdleTc !== undefined ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onSwitchTab?.("timeline", player.id);
+                                    }}
+                                    title="View in timeline"
+                                    className="text-xs font-mono tabular-nums bg-[color:var(--btn-subtle-bg)] hover:bg-[color:var(--btn-subtle-bg-hover)] text-[color:var(--foreground)]/70 hover:text-[color:var(--foreground)] border border-[color:var(--border-subtle)] px-1.5 py-0.5 rounded inline-flex items-center justify-center transition cursor-pointer select-none"
+                                  >
+                                    ~{stats.darkAgeIdleTc}s
+                                  </button>
+                                ) : (
+                                  <span className="text-xs text-[color:var(--muted)] px-1.5 py-0.5">—</span>
+                                )}
+                              </div>
+                            )}
+                            {hasFeudalAge && (
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-xs text-[color:var(--muted)] shrink-0">
+                                  Feudal Age idle TC
+                                </span>
+                                {stats?.feudalAgeIdleTc !== undefined ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onSwitchTab?.("timeline", player.id);
+                                    }}
+                                    title="View in timeline"
+                                    className="text-xs font-mono tabular-nums bg-[color:var(--btn-subtle-bg)] hover:bg-[color:var(--btn-subtle-bg-hover)] text-[color:var(--foreground)]/70 hover:text-[color:var(--foreground)] border border-[color:var(--border-subtle)] px-1.5 py-0.5 rounded inline-flex items-center justify-center transition cursor-pointer select-none"
+                                  >
+                                    ~{stats.feudalAgeIdleTc}s
+                                  </button>
+                                ) : (
+                                  <span className="text-xs text-[color:var(--muted)] px-1.5 py-0.5">—</span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         )}
                         {stats?.ageTimings && Object.entries(stats.ageTimings).map(([age, time]) => (

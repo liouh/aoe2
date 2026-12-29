@@ -109,7 +109,10 @@ export type PlayerStats = {
   objectsHistory?: TimeSeriesPoint[];
   ageTimings?: Record<string, number>;
   darkAgeIdleTc?: number;
+  feudalAgeIdleTc?: number;
   tcBusySpans?: { start: number; end: number; label: string }[];
+  tcIdleEnd?: number;
+  resignTime?: number;
   autoscoutUsage?: number;
   marketUsage?: MarketUsage;
   opening?: string;
@@ -2445,7 +2448,9 @@ export const extractPlayerStats = (
     }
 
     let darkAgeIdleTc: number | undefined = undefined;
+    let feudalAgeIdleTc: number | undefined = undefined;
     let tcBusySpans: { start: number; end: number; label: string }[] | undefined = undefined;
+    let tcIdleEnd: number | undefined = undefined;
     if (matchHadDarkAge && activePlayerEvents.length > 0) {
       const civId = player?.civId;
       const handicapMult = player?.handicap && player.handicap > 0 ? player.handicap / 100 : 1;
@@ -2491,7 +2496,7 @@ export const extractPlayerStats = (
       );
 
       if (actionCutoff !== undefined && actionCutoff > 0) {
-        type TcAction = { t: number; kind: "VILL" | "LOOM" | "UNQUEUE"; slotIndex?: number };
+        type TcAction = { t: number; kind: "VILL" | "LOOM" | "UNQUEUE"; slotIndex?: number; count?: number };
         const tcActions: TcAction[] = [];
         const tcBuildingIds = new Set<number>();
         const loomResearchedAfterDarkAge = activePlayerEvents.some(
@@ -2526,6 +2531,7 @@ export const extractPlayerStats = (
                 t: ev.time,
                 kind: "UNQUEUE",
                 slotIndex: pickNumber((ev.raw as any)?.unknown5),
+                count: pickNumber((ev.raw as any)?.multiple) ? 5 : 1,
               });
             }
           }
@@ -2568,8 +2574,18 @@ export const extractPlayerStats = (
                     removeIdx = lastVillIdx;
                   }
                 }
-                rawQueue.splice(removeIdx, 1);
-                recomputeFrom(removeIdx);
+                const targetKind = rawQueue[removeIdx].kind;
+                const toRemove = [removeIdx];
+                const maxRemove = act.count ?? 1;
+                if (maxRemove > 1) {
+                  for (let k = activeIndices.length - 1; k >= 0 && toRemove.length < maxRemove; k--) {
+                    const idx = activeIndices[k];
+                    if (idx !== removeIdx && rawQueue[idx].kind === targetKind) toRemove.push(idx);
+                  }
+                }
+                toRemove.sort((a, b) => b - a);
+                for (const idx of toRemove) rawQueue.splice(idx, 1);
+                recomputeFrom(toRemove[toRemove.length - 1]);
               }
               continue;
             }
@@ -2644,6 +2660,7 @@ export const extractPlayerStats = (
           const darkAgeEnd = feudalClickTime !== undefined
             ? Math.max(feudalClickTime, queueEnd)
             : (feudalChatStart ?? actionCutoff);
+          tcIdleEnd = darkAgeEnd;
 
           const totalWork = queue.reduce((sum, item) => sum + item.duration, 0);
           darkAgeIdleTc = Math.max(0, Math.round(darkAgeEnd - totalWork));
@@ -2684,6 +2701,260 @@ export const extractPlayerStats = (
             });
           }
 
+          // Best-effort Feudal Age TC idle time (single TC only; housed pauses are unrecorded)
+          const feudalStart =
+            ageTimings.Feudal !== undefined && ageTimings.Feudal > darkAgeEnd
+              ? ageTimings.Feudal
+              : feudalClickTime !== undefined
+                ? darkAgeEnd + feudalResearchTime
+                : undefined;
+          if (feudalStart !== undefined && feudalStart > 0 && feudalStart < playerDurationSeconds) {
+            // Persians (civId 8) have +10% Town Center work rate in Feudal Age
+            const feudalTcWorkRate = (civId === 8 ? 1.1 : 1.0) * handicapMult;
+            const feudalVillTime = 25 / feudalTcWorkRate;
+            const feudalTechRate = feudalTcWorkRate * (hasPortugueseTeamBonus ? 1.25 : 1.0);
+            const feudalLoomTime = civId === 3 ? 0 : 25 / feudalTechRate;
+            const feudalTownWatchTime = 25 / feudalTechRate;
+            const feudalWheelbarrowTime = 75 / feudalTechRate;
+            const castleResearchTime = (civId === 29 ? 160 / 1.66 : 160) / feudalTcWorkRate;
+
+            const castleChatStart = ageTimings.Castle !== undefined
+              ? Math.max(feudalStart, ageTimings.Castle - castleResearchTime)
+              : undefined;
+            const castleClicks = activePlayerEvents.filter(
+              (e) =>
+                e.time >= feudalStart - 0.5 &&
+                e.category === "research" &&
+                e.techId === 102 &&
+                (castleChatStart === undefined || e.time <= castleChatStart + 5)
+            );
+            const castleClickTime = castleClicks.length > 0
+              ? castleClicks[castleClicks.length - 1].time
+              : undefined;
+
+            const feudalCutoff = castleClickTime ?? castleChatStart ?? (
+              ageTimings.Imperial === undefined && playerDurationSeconds > feudalStart
+                ? playerDurationSeconds
+                : undefined
+            );
+
+            if (feudalCutoff !== undefined && feudalCutoff > feudalStart) {
+              type FeudalTcKind = "VILL" | "LOOM" | "TOWN_WATCH" | "WHEELBARROW";
+              type FeudalTcAction = { t: number; kind: FeudalTcKind | "UNQUEUE"; slotIndex?: number; count?: number };
+              const feudalActions: FeudalTcAction[] = [];
+              const feudalTcIds = new Set<number>(tcBuildingIds);
+              const loomAlreadyDone = queue.some((item) => item.kind === "LOOM");
+              const researchedAfterFeudal = new Set<FeudalTcKind>();
+
+              // Players can queue Villagers (and Loom) behind Feudal Age research,
+              // so scan starting right after the Feudal click; their start time is
+              // clamped to feudalStart when building the queue below.
+              const feudalActionStart = feudalClickTime !== undefined ? feudalClickTime + 0.05 : feudalStart - 0.5;
+              for (const ev of activePlayerEvents) {
+                if (ev.time < feudalActionStart) continue;
+                if (ev.time > feudalCutoff + 0.5) {
+                  if (ev.category === "research") {
+                    if (ev.techId === 22) researchedAfterFeudal.add("LOOM");
+                    else if (ev.techId === 8) researchedAfterFeudal.add("TOWN_WATCH");
+                    else if (ev.techId === 213) researchedAfterFeudal.add("WHEELBARROW");
+                  }
+                  continue;
+                }
+                if (ev.category === "train" && (ev.unitTypeId === 83 || ev.unitTypeId === 293)) {
+                  const bIds = (ev.raw as any)?.building_ids;
+                  if (Array.isArray(bIds)) bIds.forEach((id: number) => feudalTcIds.add(id));
+                  const rawAmt = pickNumber(ev.raw?.amount);
+                  const amount = rawAmt !== undefined && rawAmt > 0 ? rawAmt : 1;
+                  for (let k = 0; k < amount; k++) {
+                    feudalActions.push({ t: ev.time, kind: "VILL" });
+                  }
+                } else if (ev.category === "research" && (ev.techId === 22 || ev.techId === 8 || ev.techId === 213 || ev.techId === 102)) {
+                  const bIds = (ev.raw as any)?.building_ids;
+                  if (Array.isArray(bIds)) bIds.forEach((id: number) => feudalTcIds.add(id));
+                  if (ev.techId === 22 && !loomAlreadyDone) {
+                    feudalActions.push({ t: ev.time, kind: "LOOM" });
+                  } else if (ev.techId === 8) {
+                    feudalActions.push({ t: ev.time, kind: "TOWN_WATCH" });
+                  } else if (ev.techId === 213) {
+                    feudalActions.push({ t: ev.time, kind: "WHEELBARROW" });
+                  }
+                } else if (ev.type === "Order" && (ev.raw as any)?.order_type === "Unqueue") {
+                  const objIds = (ev.raw as any)?.object_ids;
+                  const isTcUnqueue =
+                    feudalTcIds.size === 0 ||
+                    !Array.isArray(objIds) ||
+                    objIds.length === 0 ||
+                    objIds.some((id: number) => feudalTcIds.has(id));
+                  if (isTcUnqueue) {
+                    feudalActions.push({
+                      t: ev.time,
+                      kind: "UNQUEUE",
+                      slotIndex: pickNumber((ev.raw as any)?.unknown5),
+                      count: pickNumber((ev.raw as any)?.multiple) ? 5 : 1,
+                    });
+                  }
+                }
+              }
+
+              // Skip multi-TC Feudal (e.g. Cumans) or rebuilt TCs where a single queue isn't valid
+              if (feudalTcIds.size <= 1) {
+                type FeudalItem = { kind: FeudalTcKind; t: number; duration: number; start: number; end: number };
+                const fQueue: FeudalItem[] = [];
+                const recomputeFeudalFrom = (startIdx: number) => {
+                  for (let q = startIdx; q < fQueue.length; q++) {
+                    const prevEnd = q > 0 ? fQueue[q - 1].end : feudalStart;
+                    fQueue[q].start = Math.max(fQueue[q].t, prevEnd);
+                    fQueue[q].end = fQueue[q].start + fQueue[q].duration;
+                  }
+                };
+                const durationFor = (kind: FeudalTcKind) =>
+                  kind === "VILL" ? feudalVillTime
+                    : kind === "LOOM" ? feudalLoomTime
+                      : kind === "TOWN_WATCH" ? feudalTownWatchTime
+                        : feudalWheelbarrowTime;
+
+                for (const act of feudalActions) {
+                  if (act.kind === "UNQUEUE") {
+                    const activeIndices: number[] = [];
+                    for (let q = 0; q < fQueue.length; q++) {
+                      if (fQueue[q].end > act.t) activeIndices.push(q);
+                    }
+                    if (activeIndices.length > 0) {
+                      // While Feudal Age is still researching, it occupies slot 0 in the TC queue.
+                      const adjustedSlot =
+                        act.slotIndex !== undefined && act.t < feudalStart
+                          ? act.slotIndex - 1
+                          : act.slotIndex;
+                      let removeIdx =
+                        adjustedSlot !== undefined &&
+                          adjustedSlot >= 0 &&
+                          adjustedSlot < activeIndices.length
+                          ? activeIndices[adjustedSlot]
+                          : activeIndices[activeIndices.length - 1];
+                      const canceledTechIdx = activeIndices.find((idx) => researchedAfterFeudal.has(fQueue[idx].kind));
+                      if (canceledTechIdx !== undefined) {
+                        removeIdx = canceledTechIdx;
+                      } else if (fQueue[removeIdx].kind !== "VILL" && !researchedAfterFeudal.has(fQueue[removeIdx].kind)) {
+                        const lastVillIdx = [...activeIndices].reverse().find((idx) => fQueue[idx].kind === "VILL");
+                        if (lastVillIdx !== undefined) removeIdx = lastVillIdx;
+                      }
+                      const targetKind = fQueue[removeIdx].kind;
+                      const toRemove = [removeIdx];
+                      const maxRemove = act.count ?? 1;
+                      if (maxRemove > 1) {
+                        for (let k = activeIndices.length - 1; k >= 0 && toRemove.length < maxRemove; k--) {
+                          const idx = activeIndices[k];
+                          if (idx !== removeIdx && fQueue[idx].kind === targetKind) toRemove.push(idx);
+                        }
+                      }
+                      toRemove.sort((a, b) => b - a);
+                      for (const idx of toRemove) fQueue.splice(idx, 1);
+                      recomputeFeudalFrom(toRemove[toRemove.length - 1]);
+                    }
+                    continue;
+                  }
+
+                  if (act.kind !== "VILL") {
+                    const existingIdx = fQueue.findIndex((item) => item.kind === act.kind);
+                    if (existingIdx !== -1) {
+                      if (act.t - fQueue[existingIdx].t <= 1.0) continue;
+                      fQueue.splice(existingIdx, 1);
+                      recomputeFeudalFrom(existingIdx);
+                    }
+                  }
+                  const dur = durationFor(act.kind);
+                  const prevEnd = fQueue.length > 0 ? fQueue[fQueue.length - 1].end : feudalStart;
+                  const start = Math.max(act.t, prevEnd);
+                  fQueue.push({ kind: act.kind, t: act.t, duration: dur, start, end: start + dur });
+                }
+
+                for (const tech of researchedAfterFeudal) {
+                  const idx = fQueue.findIndex((item) => item.kind === tech);
+                  if (idx !== -1) {
+                    fQueue.splice(idx, 1);
+                    recomputeFeudalFrom(idx);
+                  }
+                }
+
+                const maxFeudalEnd = (castleChatStart ?? feudalCutoff) + 2.5;
+                while (fQueue.length > 0 && fQueue[fQueue.length - 1].end > maxFeudalEnd) {
+                  let runStart = fQueue.length - 1;
+                  while (runStart > 0 && fQueue[runStart].start <= fQueue[runStart - 1].end + 1e-6) {
+                    runStart--;
+                  }
+                  let removeIdx = -1;
+                  let minDt = Infinity;
+                  for (let q = runStart + 1; q < fQueue.length; q++) {
+                    if (fQueue[q].kind !== "VILL") continue;
+                    let preservesContiguity = true;
+                    for (let k = q + 1; k < fQueue.length; k++) {
+                      if (fQueue[k].start - fQueue[k].t < feudalVillTime - 1e-6) {
+                        preservesContiguity = false;
+                        break;
+                      }
+                    }
+                    if (!preservesContiguity) continue;
+                    const dt = fQueue[q].t - fQueue[q - 1].t;
+                    if (dt <= minDt) {
+                      minDt = dt;
+                      removeIdx = q;
+                    }
+                  }
+                  if (removeIdx === -1) {
+                    for (let q = fQueue.length - 1; q >= 0; q--) {
+                      if (fQueue[q].kind === "VILL") {
+                        removeIdx = q;
+                        break;
+                      }
+                    }
+                  }
+                  if (removeIdx === -1) removeIdx = fQueue.length - 1;
+                  fQueue.splice(removeIdx, 1);
+                  recomputeFeudalFrom(removeIdx);
+                }
+
+                const fQueueEnd = fQueue.length > 0 ? fQueue[fQueue.length - 1].end : feudalStart;
+                const feudalEnd = castleClickTime !== undefined
+                  ? Math.max(castleClickTime, fQueueEnd)
+                  : (castleChatStart ?? feudalCutoff);
+                tcIdleEnd = feudalEnd;
+                const feudalWork = fQueue.reduce((sum, item) => sum + item.duration, 0);
+                feudalAgeIdleTc = Math.max(0, Math.round((feudalEnd - feudalStart) - feudalWork));
+
+                for (const item of fQueue) {
+                  if (item.duration <= 0 || item.end <= item.start) continue;
+                  let label: string;
+                  if (item.kind === "LOOM") label = "Loom";
+                  else if (item.kind === "TOWN_WATCH") label = "Town Watch";
+                  else if (item.kind === "WHEELBARROW") label = "Wheelbarrow";
+                  else {
+                    villCount++;
+                    label = `Villager #${villCount}`;
+                  }
+                  spans.push({
+                    start: item.start,
+                    end: Math.min(item.end, feudalEnd),
+                    label,
+                  });
+                }
+
+                if (ageTimings.Castle !== undefined && ageTimings.Castle > feudalEnd) {
+                  spans.push({
+                    start: feudalEnd,
+                    end: ageTimings.Castle,
+                    label: "Castle Age",
+                  });
+                } else if (castleClickTime !== undefined) {
+                  spans.push({
+                    start: feudalEnd,
+                    end: Math.min(feudalEnd + castleResearchTime, playerDurationSeconds),
+                    label: "Castle Age",
+                  });
+                }
+              }
+            }
+          }
+
           if (spans.length > 0) {
             tcBusySpans = spans;
           }
@@ -2700,7 +2971,10 @@ export const extractPlayerStats = (
       objectsHistory,
       ageTimings,
       darkAgeIdleTc,
+      feudalAgeIdleTc,
       tcBusySpans,
+      tcIdleEnd,
+      resignTime,
       autoscoutUsage,
       marketUsage,
       opening,
