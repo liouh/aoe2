@@ -481,6 +481,7 @@ export async function renderRealisticObjects(opts: {
     if (showAnimals) {
       const animal = getAnimalInfo(tid);
       if (animal) {
+        const pid = typeof obj.player_id === "number" ? obj.player_id : 0;
         const p = toOffscreen(obj.x, obj.y);
         items.push({
           kind: "animal",
@@ -491,7 +492,7 @@ export async function renderRealisticObjects(opts: {
           depth: p.y,
           key: animal.key,
           group: animal.group,
-          playerId: typeof obj.player_id === "number" ? obj.player_id : 0,
+          playerId: pid,
         });
         continue;
       }

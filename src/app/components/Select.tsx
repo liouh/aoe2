@@ -149,6 +149,20 @@ export function Select<T extends string | number | undefined>({
             )}
           </span>
         )}
+        {multi && iconOnly && selectedOptions.some((o) => o.color) && (
+          <span className="flex shrink-0 items-center -space-x-1 leading-none">
+            {selectedOptions
+              .filter((o) => o.color)
+              .slice(0, 3)
+              .map((o, i) => (
+                <span
+                  key={`${o.id}-${i}`}
+                  className="h-2.5 w-2.5 rounded-full ring-1 ring-white"
+                  style={{ background: o.color }}
+                ></span>
+              ))}
+          </span>
+        )}
         {!iconOnly && (
           <span className="tabular-nums font-medium truncate flex-1 text-left min-w-0 max-w-[170px]">
             {getButtonLabel()}

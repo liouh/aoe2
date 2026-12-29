@@ -113,7 +113,7 @@ const VIEW_OPTIONS = [
   },
   {
     id: "map",
-    label: "Map only view",
+    label: "Map view",
     realistic: true,
     layers: ["animals", "relics", "resources", "terrain"],
   },
@@ -231,6 +231,20 @@ export function Minimap({
   const realisticObjectsKeyRef = useRef<string>("");
   const [realisticMode, setRealisticMode] = useState(true);
   const [smallTrees, setSmallTrees] = useState(false);
+  const [playerFilter, setPlayerFilter] = useState<string[]>([]);
+  const animalCanvasFilterRef = useRef<string>("all");
+  const selectedPlayerIds = useMemo(
+    () => (playerFilter.length === 0 ? null : playerFilter.map(Number)),
+    [playerFilter]
+  );
+  const playerFilterKey = useMemo(
+    () => (playerFilter.length === 0 ? "all" : [...playerFilter].sort().join(",")),
+    [playerFilter]
+  );
+  const isVisiblePlayer = useCallback(
+    (pid?: number) => selectedPlayerIds === null || pid === undefined || pid === 0 || selectedPlayerIds.includes(pid),
+    [selectedPlayerIds]
+  );
   const [realisticProgress, setRealisticProgress] = useState<number | null>(null);
   const [realisticTerrainVersion, setRealisticTerrainVersion] = useState(0);
   const obstacleCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -413,6 +427,21 @@ export function Minimap({
     pinchStateRef.current = null;
   };
 
+  const playerSelectOptions: SelectOption<string>[] = useMemo(() => {
+    const opts: SelectOption<string>[] = [
+      { id: "all", label: "All players", color: "#ffffff" },
+    ];
+    players.forEach((p, idx) => {
+      opts.push({
+        id: String(p.id),
+        label: p.name,
+        color: getPlayerColor(p.id),
+        dividerAbove: idx === 0,
+      });
+    });
+    return opts;
+  }, [players, getPlayerColor]);
+
   const filters = useMemo(() => (
     <div className="flex flex-col items-start gap-2">
       <div className="flex items-center gap-2">
@@ -422,7 +451,7 @@ export function Minimap({
           onSelect={(id) => handleViewSelect(id as string)}
           placeholder="Custom view"
           align="left"
-          className="w-[140px]"
+          className="w-[120px]"
         />
         <Select
           options={minimapViewOptions}
@@ -448,10 +477,30 @@ export function Minimap({
           }}
           multi
           multiLabel="layers"
-          placeholder="Select layers"
+          placeholder="0 layers"
           align="left"
           className="w-[100px]"
         />
+        {players.length > 0 && (
+          <Select
+            options={playerSelectOptions}
+            selectedId={playerFilter.length === 0 ? ["all"] : playerFilter}
+            onSelect={(id) => {
+              const sid = String(id);
+              if (sid === "all") {
+                setPlayerFilter([]);
+                return;
+              }
+              setPlayerFilter((prev) => {
+                const next = prev.includes(sid) ? prev.filter((x) => x !== sid) : [...prev, sid];
+                return next.length === 0 || next.length >= players.length ? [] : next;
+              });
+            }}
+            multi
+            iconOnly
+            align="left"
+          />
+        )}
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <Toggle
@@ -468,7 +517,7 @@ export function Minimap({
         )}
       </div>
     </div>
-  ), [minimapViewOptions, minimapViewFilters, viewSelectOptions, currentViewId, realisticMode, realisticProgress, smallTrees]);
+  ), [minimapViewOptions, minimapViewFilters, viewSelectOptions, currentViewId, realisticMode, realisticProgress, smallTrees, players.length, playerSelectOptions, playerFilter]);
 
   const fullscreenButton = (extraClass = "") => (
     <button
@@ -561,7 +610,7 @@ export function Minimap({
 
     const anchorKey = tileToAnchor.get(tileKey);
     const building = anchorKey ? buildings.get(anchorKey) : null;
-    const isVisibleBuilding = building && (
+    const isVisibleBuilding = building && isVisiblePlayer(building.playerId) && (
       isFarmId(building.buildingTypeId) ? showFarms : showBuildingOutlines
     );
     if (isVisibleBuilding && building) {
@@ -584,6 +633,7 @@ export function Minimap({
       let closestRadius: (typeof animalEntries)[number] | null = null;
       let closestRadiusDist = hitRadius;
       for (const a of animalEntries) {
+        if (!isVisiblePlayer(a.playerId)) continue;
         if (
           gameX >= a.startX &&
           gameX < a.startX + a.size &&
@@ -621,7 +671,7 @@ export function Minimap({
     }
 
     setHoveredEntity(null);
-  }, [showFarms, showBuildingOutlines, showKings, showAnimals, animalEntries, players]);
+  }, [showFarms, showBuildingOutlines, showKings, showAnimals, animalEntries, players, isVisiblePlayer]);
 
   useEffect(() => {
     if (!hoveredEntity) return;
@@ -646,6 +696,8 @@ export function Minimap({
     pinchStateRef.current = null;
     setMinimapViewFilters(DEFAULT_LAYERS);
     setRealisticMode(true);
+    setPlayerFilter([]);
+    animalCanvasFilterRef.current = "all";
     setHoveredEntity(null);
     iconCacheRef.current.clear();
     terrainCanvasRef.current = null;
@@ -1105,23 +1157,58 @@ export function Minimap({
     };
   }, []);
 
-  const buildEvents = useMemo(
-    () => {
-      const sizeX = mapInfo?.size_x ?? 120;
-      const sizeY = mapInfo?.size_y ?? 120;
-      return events.filter(
-        (event) =>
-          event.category === "build" &&
-          event.x !== undefined &&
-          event.y !== undefined &&
-          event.x >= 0 &&
-          event.y >= 0 &&
-          event.x <= sizeX &&
-          event.y <= sizeY
-      );
-    },
-    [events, mapInfo]
-  );
+  // Single-pass partition of replay events into per-layer arrays (recomputed only when replay/map changes).
+  const { buildEvents, allMoveEvents, allGatherpointEvents, allFlareEvents } = useMemo(() => {
+    const sizeX = mapInfo?.size_x ?? 120;
+    const sizeY = mapInfo?.size_y ?? 120;
+    const builds: TimelineEvent[] = [];
+    const moves: TimelineEvent[] = [];
+    const gatherpoints: TimelineEvent[] = [];
+    const flares: TimelineEvent[] = [];
+    const lastSelectedByPlayer = new Map<number, number[]>();
+
+    for (const event of events) {
+      if (event.playerId !== undefined && event.unitIds && event.unitIds.length > 0 && (event.type === "Move" || event.type === "Interact")) {
+        lastSelectedByPlayer.set(event.playerId, event.unitIds);
+      }
+      if (
+        event.x === undefined ||
+        event.y === undefined ||
+        event.x < 0 ||
+        event.y < 0 ||
+        event.x > sizeX ||
+        event.y > sizeY
+      ) {
+        continue;
+      }
+      switch (event.category) {
+        case "build":
+          builds.push(event);
+          break;
+        case "move":
+          if (event.playerId === undefined) break;
+          if ((!event.unitIds || event.unitIds.length === 0) && (event.raw as any)?.selected === -1) {
+            const prev = lastSelectedByPlayer.get(event.playerId);
+            moves.push(prev && prev.length > 0 ? { ...event, unitIds: prev } : event);
+          } else {
+            moves.push(event);
+          }
+          break;
+        case "gatherpoint":
+          if (event.playerId !== undefined) gatherpoints.push(event);
+          break;
+        case "flare":
+          if (event.playerId !== undefined) flares.push(event);
+          break;
+      }
+    }
+    return {
+      buildEvents: builds,
+      allMoveEvents: moves,
+      allGatherpointEvents: gatherpoints,
+      allFlareEvents: flares,
+    };
+  }, [events, mapInfo]);
 
   useEffect(() => {
     if (!DEBUG) return;
@@ -1131,8 +1218,7 @@ export function Minimap({
       checkedMissingBuildingIconsRef.current.clear();
     }
 
-    for (const event of events) {
-      if (event.category !== "build") continue;
+    for (const event of buildEvents) {
       const buildingTypeId = event.buildingTypeId;
       if (buildingTypeId === undefined || checkedMissingBuildingIconsRef.current.has(buildingTypeId)) {
         continue;
@@ -1144,85 +1230,40 @@ export function Minimap({
         console.log(`No building icon mapping for ${buildingTypeId}: "${name}"`);
       }
     }
-  }, [events, replay]);
+  }, [buildEvents, replay]);
 
   const moveEvents = useMemo(
-    () => {
-      const sizeX = mapInfo?.size_x ?? 120;
-      const sizeY = mapInfo?.size_y ?? 120;
-      const lastSelectedByPlayer = new Map<number, number[]>();
-      const out: TimelineEvent[] = [];
-      for (const event of events) {
-        if (event.playerId === undefined) continue;
-        if (event.unitIds && event.unitIds.length > 0 && (event.type === "Move" || event.type === "Interact")) {
-          lastSelectedByPlayer.set(event.playerId, event.unitIds);
-        }
-        if (
-          event.category !== "move" ||
-          event.x === undefined ||
-          event.y === undefined ||
-          event.x < 0 ||
-          event.y < 0 ||
-          event.x > sizeX ||
-          event.y > sizeY
-        ) {
-          continue;
-        }
-        if ((!event.unitIds || event.unitIds.length === 0) && (event.raw as any)?.selected === -1) {
-          const prev = lastSelectedByPlayer.get(event.playerId);
-          out.push(prev && prev.length > 0 ? { ...event, unitIds: prev } : event);
-        } else {
-          out.push(event);
-        }
-      }
-      return out;
-    },
-    [events, mapInfo]
+    () => (selectedPlayerIds === null ? allMoveEvents : allMoveEvents.filter((event) => isVisiblePlayer(event.playerId))),
+    [allMoveEvents, selectedPlayerIds, isVisiblePlayer]
   );
 
   const gatherpointEvents = useMemo(
-    () => {
-      const sizeX = mapInfo?.size_x ?? 120;
-      const sizeY = mapInfo?.size_y ?? 120;
-      return events.filter(
-        (event) =>
-          event.category === "gatherpoint" &&
-          event.x !== undefined &&
-          event.y !== undefined &&
-          event.x >= 0 &&
-          event.y >= 0 &&
-          event.x <= sizeX &&
-          event.y <= sizeY &&
-          event.playerId !== undefined
-      );
-    },
-    [events, mapInfo]
+    () => (selectedPlayerIds === null ? allGatherpointEvents : allGatherpointEvents.filter((event) => isVisiblePlayer(event.playerId))),
+    [allGatherpointEvents, selectedPlayerIds, isVisiblePlayer]
   );
 
   const flareEvents = useMemo(
-    () => {
-      const sizeX = mapInfo?.size_x ?? 120;
-      const sizeY = mapInfo?.size_y ?? 120;
-      return events.filter(
-        (event) =>
-          event.category === "flare" &&
-          event.x !== undefined &&
-          event.y !== undefined &&
-          event.x >= 0 &&
-          event.y >= 0 &&
-          event.x <= sizeX &&
-          event.y <= sizeY &&
-          event.playerId !== undefined
-      );
-    },
-    [events, mapInfo]
+    () => (selectedPlayerIds === null ? allFlareEvents : allFlareEvents.filter((event) => isVisiblePlayer(event.playerId))),
+    [allFlareEvents, selectedPlayerIds, isVisiblePlayer]
   );
 
+  const countEventsUpTo = (list: TimelineEvent[], time: number) => {
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].time <= time) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+
+  const activeGatherpointCount = countEventsUpTo(gatherpointEvents, selectedTime);
   const activeGatherpoints = useMemo(() => {
     const active = new Set<string>();
     const buildingToGatherpoint = new Map<number, string>();
-    for (const event of gatherpointEvents) {
-      if (event.time > selectedTime) break;
+    for (let i = 0; i < activeGatherpointCount; i++) {
+      const event = gatherpointEvents[i];
       if (!event.unitIds) continue;
       for (const unitId of event.unitIds) {
         buildingToGatherpoint.set(unitId, event.id);
@@ -1232,16 +1273,17 @@ export function Minimap({
       active.add(eventId);
     }
     return active;
-  }, [gatherpointEvents, selectedTime]);
+  }, [gatherpointEvents, activeGatherpointCount]);
 
+  const activeBuildCount = countEventsUpTo(buildEvents, selectedTime);
   const buildingData = useMemo(() => {
     const sizeX = mapInfo?.size_x ?? 120;
     const sizeY = mapInfo?.size_y ?? 120;
     const tileToAnchor = new Map<string, string>();
     const anchorToEvent = new Map<string, TimelineEvent>();
 
-    for (const event of buildEvents) {
-      if (event.time > selectedTime) break;
+    for (let i = 0; i < activeBuildCount; i++) {
+      const event = buildEvents[i];
       if (event.x === undefined || event.y === undefined) continue;
 
       const anchorX = Math.max(0, Math.min(sizeX - 1, Math.floor(event.x)));
@@ -1272,7 +1314,7 @@ export function Minimap({
     }
 
     return { tileToAnchor, anchorToEvent };
-  }, [buildEvents, selectedTime, mapInfo]);
+  }, [buildEvents, activeBuildCount, mapInfo]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1687,8 +1729,9 @@ export function Minimap({
       relicCanvasRef.current = document.createElement("canvas");
       drawResourceLayer(relicCanvasRef.current, true);
     }
-    if (!animalCanvasRef.current) {
+    if (!animalCanvasRef.current || animalCanvasFilterRef.current !== playerFilterKey) {
       animalCanvasRef.current = document.createElement("canvas");
+      animalCanvasFilterRef.current = playerFilterKey;
       const ac = animalCanvasRef.current;
       ac.width = terrainWidth;
       ac.height = terrainHeight;
@@ -1699,6 +1742,7 @@ export function Minimap({
       if (actx && Array.isArray(initObjs)) {
         for (const obj of initObjs) {
           if (typeof obj?.x !== "number" || typeof obj?.y !== "number") continue;
+          if (!isVisiblePlayer(obj.player_id)) continue;
           const info = getAnimalInfo(obj.object_type_id);
           if (!info) continue;
           const size = getAnimalBoxSize(info);
@@ -1818,6 +1862,7 @@ export function Minimap({
     };
 
     const drawBuilding = (event: TimelineEvent) => {
+      if (!isVisiblePlayer(event.playerId)) return;
       const isFarm = isFarmId(event.buildingTypeId);
       const isVisible = isFarm ? showFarms : showBuildingOutlines;
       const canHaveIcon = isIconBuilding(event.buildingTypeId);
@@ -2256,6 +2301,7 @@ export function Minimap({
       const landmarkBaseSize = Math.max(minIconSize, isoScale * MINIMAP_ICON_SCALE_FACTOR);
 
       for (const track of kingTracks) {
+        if (!isVisiblePlayer(track.playerId)) continue;
         if (track.eliminatedAt !== undefined && selectedTime >= track.eliminatedAt) {
           continue;
         }
@@ -2402,6 +2448,8 @@ export function Minimap({
     showGatherpoints,
     showFlares,
     moveEvents,
+    playerFilterKey,
+    isVisiblePlayer,
     gatherpointEvents,
     flareEvents,
     activeGatherpoints,
