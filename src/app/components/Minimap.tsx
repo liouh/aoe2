@@ -88,6 +88,8 @@ const MINIMAP_RESOURCE_HIGHLIGHT_PERCENT = 15;
 const MINIMAP_RESOURCE_SHADOW_PERCENT = -30;
 
 const DEFAULT_LAYERS = ["animals", "farms", "flares", "footprints", "gatherpoints", "icons", "kings", "landmark_icons", "moves", "relics", "resources", "terrain"];
+// 0 means match the replay's actual game speed (e.g. 1.7x)
+const PLAYBACK_SPEEDS = [0, 10, 30, 60, 120, 240] as const;
 
 const VIEW_OPTIONS = [
   {
@@ -135,6 +137,9 @@ interface MinimapProps {
   setSelectedTime: (time: number | ((prev: number) => number)) => void;
   isPlaying: boolean;
   setIsPlaying: (playing: boolean | ((prev: boolean) => boolean)) => void;
+  playbackSpeed: number;
+  setPlaybackSpeed: (speed: number) => void;
+  gameSpeed: number;
   loading: boolean;
   loadingStep: number;
   error: string | null;
@@ -187,6 +192,9 @@ export function Minimap({
   setSelectedTime,
   isPlaying,
   setIsPlaying,
+  playbackSpeed,
+  setPlaybackSpeed,
+  gameSpeed,
   loading,
   loadingStep,
   error,
@@ -2747,6 +2755,19 @@ export function Minimap({
             {formatClock(selectedTime)} / {formatClock(duration)}
           </div>
         </div>
+        <Select
+          options={PLAYBACK_SPEEDS.map((speed) => ({
+            id: speed,
+            label: speed === 0 ? `${Number(gameSpeed.toFixed(1))}x` : `${speed}x`,
+          }))}
+          selectedId={playbackSpeed}
+          onSelect={(speed) => {
+            if (typeof speed === "number") setPlaybackSpeed(speed);
+          }}
+          align="right"
+          direction="up"
+          className="w-[72px] shrink-0"
+        />
       </div>
     </section>
   );

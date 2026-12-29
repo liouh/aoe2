@@ -17,6 +17,7 @@ interface SelectProps<T> {
   selectedId: T | T[];
   onSelect: (id: T) => void;
   align?: "left" | "right";
+  direction?: "down" | "up";
   className?: string;
   buttonClassName?: string;
   multi?: boolean;
@@ -32,6 +33,7 @@ export function Select<T extends string | number | undefined>({
   selectedId,
   onSelect,
   align = "right",
+  direction = "down",
   className = "",
   buttonClassName = "",
   multi = false,
@@ -164,7 +166,7 @@ export function Select<T extends string | number | undefined>({
 
       {isOpen && (
         <div
-          className={`absolute ${align === "left" ? "left-0" : "right-0"} z-50 mt-1 min-w-full w-max max-w-xs overflow-hidden rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--panel-strong)] shadow-xl animate-in fade-in zoom-in duration-100`}
+          className={`absolute ${align === "left" ? "left-0" : "right-0"} ${direction === "up" ? "bottom-full mb-1" : "mt-1"} z-50 min-w-full w-max max-w-xs overflow-hidden rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--panel-strong)] shadow-xl animate-in fade-in zoom-in duration-100`}
           role="listbox"
         >
           {options.map((option, idx) => {

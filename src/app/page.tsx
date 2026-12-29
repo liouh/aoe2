@@ -63,10 +63,9 @@ const PLAYER_OUTLINES = [
 
 const KEYBOARD_STEP_SECONDS = 1;
 const KEYBOARD_STEP_SHIFT_SECONDS = 60;
-// Playback speed = 1000 / PLAYBACK_INTERVAL_MS * PLAYBACK_STEP_SECONDS
-// 1000 / 66 * 4 = 60x speed
-const PLAYBACK_STEP_SECONDS = 4;
+// Playback advances every PLAYBACK_INTERVAL_MS by playbackSpeed * (PLAYBACK_INTERVAL_MS / 1000) seconds
 const PLAYBACK_INTERVAL_MS = 66;
+const DEFAULT_PLAYBACK_SPEED = 60;
 
 const formatClock = (seconds: number) => {
   const total = Math.max(seconds, 0);
@@ -133,6 +132,7 @@ export default function Home() {
   }, []);
 
   const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState(DEFAULT_PLAYBACK_SPEED);
   const [replayData, setReplayData] = useState<LoadedReplayData | null>(null);
   const replay = replayData?.replay ?? null;
   const matchInfo = replayData?.matchInfo ?? null;
@@ -218,14 +218,19 @@ export default function Home() {
   };
 
 
+  const gameSpeed = matchInfo?.speed && matchInfo.speed > 0 ? matchInfo.speed : 1.7;
+
   // Manage the playback timer: increments selectedTime when playing
   useEffect(() => {
     if (!isPlaying) return;
+    // playbackSpeed === 0 means match the replay's actual game speed (e.g. 1.7x)
+    const effectiveSpeed = playbackSpeed === 0 ? gameSpeed : playbackSpeed;
+    const stepSeconds = effectiveSpeed * (PLAYBACK_INTERVAL_MS / 1000);
     const interval = setInterval(() => {
-      setSelectedTime((prev) => Math.min(prev + PLAYBACK_STEP_SECONDS, duration));
+      setSelectedTime((prev) => Math.min(prev + stepSeconds, duration));
     }, PLAYBACK_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [isPlaying, duration]);
+  }, [isPlaying, playbackSpeed, gameSpeed, duration]);
 
   // Handle playback auto-stop when reaching the end
   useEffect(() => {
@@ -474,6 +479,9 @@ export default function Home() {
             setSelectedTime={setSelectedTime}
             isPlaying={isPlaying}
             setIsPlaying={setIsPlaying}
+            playbackSpeed={playbackSpeed}
+            setPlaybackSpeed={setPlaybackSpeed}
+            gameSpeed={gameSpeed}
             loading={loading}
             loadingStep={loadingStep}
             error={error}
