@@ -63,7 +63,7 @@ const PLAYER_OUTLINES = [
 
 const KEYBOARD_STEP_SECONDS = 1;
 const KEYBOARD_STEP_SHIFT_SECONDS = 60;
-const DEFAULT_PLAYBACK_SPEED = 60;
+const DEFAULT_PLAYBACK_SPEED = 30;
 
 const formatClock = (seconds: number) => {
   const total = Math.max(seconds, 0);
