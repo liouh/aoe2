@@ -1,8 +1,8 @@
 import { getBuildingFootprint, getEntity, getEntityName } from "./entityMappings";
 import type { MapResourceType } from "./replayProcessor";
-import { getTerrainTextureName } from "./terrainMappings";
 import { withAssetVersion } from "./realisticAssetHashes";
 import { ANIMAL_CLASSIC_COLORS, getAnimalBoxSize, getAnimalInfo, isAquaticAnimal, type AnimalGroup } from "./animalMappings";
+import { reportUnknownId } from "./analytics";
 
 interface SpriteMeta {
   w: number;
@@ -362,17 +362,6 @@ function hashCoord(x: number, y: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-function fallbackTreeSpecies(x: number, y: number, terrainType?: number): string {
-  const tex = getTerrainTextureName(terrainType);
-  const h = hashCoord(x, y);
-  if (tex.startsWith("g_sn") || tex.startsWith("g_ic")) return "tree_snow_pine";
-  if (tex === "g_pal" || tex === "g_pal1" || tex.startsWith("g_ds") || tex.startsWith("g_bc")) {
-    return h % 4 === 0 ? "tree_acacia" : "tree_palm";
-  }
-  if (tex === "g_fo2") return h % 4 === 0 ? "tree_bamboo" : "tree_jungle";
-  return h % 7 === 0 ? "tree_pine" : "tree_oak";
-}
-
 function getInitialInstances(replay: any): any[] {
   const zheader = replay?.zheader ?? replay?.chapters?.[0]?.zheader;
   const initialMap = zheader?.initial;
@@ -434,7 +423,7 @@ export async function renderRealisticObjects(opts: {
     | { kind: "cliff"; x: number; y: number; sx: number; sy: number; depth: number; objectId: number; typeId: number; biome: CliffBiome }
     | { kind: "obstacle"; x: number; y: number; sx: number; sy: number; depth: number; typeId: number; key: string; seed: number }
     | { kind: "fallback"; x: number; y: number; sx: number; sy: number; depth: number; w: number; h: number }
-    | { kind: "tree"; x: number; y: number; sx: number; sy: number; depth: number; species: string; seed: number }
+    | { kind: "tree"; x: number; y: number; sx: number; sy: number; depth: number; species?: string; seed: number }
     | { kind: "resource"; x: number; y: number; sx: number; sy: number; depth: number; key: ResourceKey; scaleMul: number; seed: number }
     | { kind: "animal"; x: number; y: number; sx: number; sy: number; depth: number; key: string; group: AnimalGroup; playerId: number };
 
@@ -459,6 +448,7 @@ export async function renderRealisticObjects(opts: {
 
   const resourceVariants = new Map<string, ResourceKey>();
   const treeSpeciesByCoord = new Map<string, string>();
+  const treeTypeIdByCoord = new Map<string, number>();
   const treeObjectIdByCoord = new Map<string, number>();
   const items: DrawItem[] = [];
 
@@ -495,6 +485,7 @@ export async function renderRealisticObjects(opts: {
       else if (tid === 2599) resourceVariants.set(coord, "forage_papaya");
       else if (tid === 2650) resourceVariants.set(coord, "forage_pineapple");
       else if (TREE_ID_TO_SPECIES[tid]) treeSpeciesByCoord.set(coord, TREE_ID_TO_SPECIES[tid]);
+      else treeTypeIdByCoord.set(coord, tid);
       if (typeof obj.object_id === "number") treeObjectIdByCoord.set(coord, obj.object_id);
     }
 
@@ -548,6 +539,7 @@ export async function renderRealisticObjects(opts: {
       if (!isResourceOrBlocker) {
         const fp = getBuildingFootprint(tid);
         if (fp.w > 0 && fp.h > 0) {
+          reportUnknownId("realistic_obstacle", tid);
           const p = toOffscreen(obj.x, obj.y);
           items.push({ kind: "fallback", x: obj.x, y: obj.y, sx: p.x, sy: p.y, depth: p.y, w: fp.w, h: fp.h });
         }
@@ -575,8 +567,11 @@ export async function renderRealisticObjects(opts: {
         : hashCoord(x, y);
       items.push({ kind: "resource", x, y, sx: p.x, sy: p.y, depth: p.y, key, scaleMul, seed });
     } else {
-      const tile = tiles && x >= 0 && y >= 0 && x < sizeX && y < sizeY ? tiles[y * sizeX + x] : undefined;
-      const species = treeSpeciesByCoord.get(coord) ?? fallbackTreeSpecies(x, y, tile?.terrain_type);
+      const species = treeSpeciesByCoord.get(coord);
+      if (!species) {
+        const unmappedTid = treeTypeIdByCoord.get(coord);
+        if (unmappedTid !== undefined) reportUnknownId("realistic_tree", unmappedTid);
+      }
       const treeObjId = treeObjectIdByCoord.get(coord);
       const seed = (treeObjId !== undefined && cliffFacets?.[treeObjId] !== undefined)
         ? cliffFacets[treeObjId]
@@ -625,12 +620,13 @@ export async function renderRealisticObjects(opts: {
   const SMALL_TREE_SPECIES = "tree_pine";
   const SMALL_TREE_FRAME_INDEX = 3;
   const SMALL_TREE_SCALE = 0.55;
-  const getTreeFrame = (species: string, seed: number) => {
+  const getTreeFrame = (species: string | undefined, seed: number) => {
     if (!treeManifest) return undefined;
     if (smallTrees) {
       return treeManifest.groups[SMALL_TREE_SPECIES]?.[SMALL_TREE_FRAME_INDEX];
     }
-    const group = treeManifest.groups[species] ?? treeManifest.groups.tree_oak;
+    if (!species) return undefined;
+    const group = treeManifest.groups[species];
     return group && group.length > 0 ? group[seed % group.length] : undefined;
   };
 
