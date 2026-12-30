@@ -63,8 +63,6 @@ const PLAYER_OUTLINES = [
 
 const KEYBOARD_STEP_SECONDS = 1;
 const KEYBOARD_STEP_SHIFT_SECONDS = 60;
-// Playback advances every PLAYBACK_INTERVAL_MS by playbackSpeed * (PLAYBACK_INTERVAL_MS / 1000) seconds
-const PLAYBACK_INTERVAL_MS = 66;
 const DEFAULT_PLAYBACK_SPEED = 60;
 
 const formatClock = (seconds: number) => {
@@ -220,16 +218,26 @@ export default function Home() {
 
   const gameSpeed = matchInfo?.speed && matchInfo.speed > 0 ? matchInfo.speed : 1.7;
 
-  // Manage the playback timer: increments selectedTime when playing
+  // Manage the playback timer: advances selectedTime using wall-clock delta via rAF
   useEffect(() => {
     if (!isPlaying) return;
     // playbackSpeed === 0 means match the replay's actual game speed (e.g. 1.7x)
     const effectiveSpeed = playbackSpeed === 0 ? gameSpeed : playbackSpeed;
-    const stepSeconds = effectiveSpeed * (PLAYBACK_INTERVAL_MS / 1000);
-    const interval = setInterval(() => {
-      setSelectedTime((prev) => Math.min(prev + stepSeconds, duration));
-    }, PLAYBACK_INTERVAL_MS);
-    return () => clearInterval(interval);
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const tick = (now: number) => {
+      // Cap frame delta so returning to a backgrounded tab doesn't jump ahead.
+      const dtSeconds = Math.min((now - lastTime) / 1000, 0.25);
+      lastTime = now;
+      if (dtSeconds > 0) {
+        setSelectedTime((prev) => Math.min(prev + effectiveSpeed * dtSeconds, duration));
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
   }, [isPlaying, playbackSpeed, gameSpeed, duration]);
 
   // Handle playback auto-stop when reaching the end
