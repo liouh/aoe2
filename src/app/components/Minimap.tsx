@@ -338,9 +338,9 @@ export function Minimap({
       const rawName = getEntityName(obj.object_type_id) ?? info.group;
       const groupLabel =
         info.group === "herdable" ? "Herdable animal"
-          : info.group === "lurable" ? "Huntable animal (lurable)"
-            : info.group === "pushable" ? "Huntable animal (pushable)"
-              : info.group === "huntable" ? "Huntable animal"
+          : info.group === "lurable" ? "Huntable animal (lure)"
+            : info.group === "pushable" ? "Huntable animal (push)"
+              : info.group === "huntable" ? "Huntable animal (small)"
                 : info.group === "predator" ? "Predator animal"
                   : info.group === "fish" ? "Marine animal"
                     : info.group === "gold" ? "Gold source"
