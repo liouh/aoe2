@@ -743,7 +743,7 @@ export async function renderRealisticObjects(opts: {
 
   const drawFallbackObstacle = (x: number, y: number, typeId: number) => {
     const fp = getBuildingFootprint(typeId);
-    if (fp.w > 0 && fp.h > 0) drawTileBlock(x, y, fp.w, fp.h, "#713600", "#4d2500");
+    if (fp.w > 0 && fp.h > 0) drawTileBlock(x, y, fp.w, fp.h, "#713600", "rgba(0,0,0,0.35)");
   };
 
   const RESOURCE_FALLBACK_COLORS: Record<ResourceKey, string> = {
@@ -910,12 +910,12 @@ export async function renderRealisticObjects(opts: {
         fr.h * obsScale
       );
     } else if (item.kind === "fallback") {
-      drawTileBlock(item.x, item.y, item.w, item.h, "#713600", "#4d2500");
+      drawTileBlock(item.x, item.y, item.w, item.h, "#713600", "rgba(0,0,0,0.35)");
     } else if (item.kind === "tree") {
       const fr = getTreeFrame(item.species, item.seed);
       const img = fr && treeImages.get(fr.file);
       if (!fr || !img) {
-        drawTileBlock(item.x + 0.5, item.y + 0.5, 1, 1, "#195e2b");
+        drawTileBlock(item.x + 0.5, item.y + 0.5, 1, 1, "#195e2b", "rgba(0,0,0,0.35)");
         continue;
       }
       const s = smallTrees ? treeScale * SMALL_TREE_SCALE : treeScale;
@@ -930,7 +930,7 @@ export async function renderRealisticObjects(opts: {
       const sp = resolveManifestFrame(resourceManifest?.[item.key], item.key, item.seed);
       const img = sp && resImages.get(sp.file);
       if (!sp || !img) {
-        drawTileBlock(item.x + 0.5, item.y + 0.5, 1, 1, RESOURCE_FALLBACK_COLORS[item.key]);
+        drawTileBlock(item.x + 0.5, item.y + 0.5, 1, 1, RESOURCE_FALLBACK_COLORS[item.key], "rgba(0,0,0,0.35)");
         continue;
       }
       const s = cliffScale * item.scaleMul;
