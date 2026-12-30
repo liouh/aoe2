@@ -4374,6 +4374,92 @@
         "anchorY": 130.5
       }
     ],
+    "tree_cypress_decorative": [
+      {
+        "file": "tree_cypress_decorative_0.webp",
+        "w": 18,
+        "h": 60,
+        "anchorX": 9.8,
+        "anchorY": 58.5
+      },
+      {
+        "file": "tree_cypress_decorative_1.webp",
+        "w": 16,
+        "h": 69,
+        "anchorX": 7.9,
+        "anchorY": 67.5
+      },
+      {
+        "file": "tree_cypress_decorative_2.webp",
+        "w": 19,
+        "h": 82,
+        "anchorX": 9.5,
+        "anchorY": 80.3
+      },
+      {
+        "file": "tree_cypress_decorative_3.webp",
+        "w": 16,
+        "h": 59,
+        "anchorX": 8.5,
+        "anchorY": 57
+      },
+      {
+        "file": "tree_cypress_decorative_4.webp",
+        "w": 17,
+        "h": 70,
+        "anchorX": 8.5,
+        "anchorY": 68.3
+      },
+      {
+        "file": "tree_cypress_decorative_5.webp",
+        "w": 17,
+        "h": 81,
+        "anchorX": 9.1,
+        "anchorY": 79.5
+      },
+      {
+        "file": "tree_cypress_decorative_6.webp",
+        "w": 16,
+        "h": 60,
+        "anchorX": 7.2,
+        "anchorY": 58.5
+      },
+      {
+        "file": "tree_cypress_decorative_7.webp",
+        "w": 17,
+        "h": 71,
+        "anchorX": 8.8,
+        "anchorY": 69
+      },
+      {
+        "file": "tree_cypress_decorative_8.webp",
+        "w": 18,
+        "h": 79,
+        "anchorX": 7.6,
+        "anchorY": 77.3
+      },
+      {
+        "file": "tree_cypress_decorative_9.webp",
+        "w": 17,
+        "h": 59,
+        "anchorX": 9.3,
+        "anchorY": 57.8
+      },
+      {
+        "file": "tree_cypress_decorative_10.webp",
+        "w": 17,
+        "h": 71,
+        "anchorX": 8.5,
+        "anchorY": 69
+      },
+      {
+        "file": "tree_cypress_decorative_11.webp",
+        "w": 18,
+        "h": 80,
+        "anchorX": 10.4,
+        "anchorY": 78
+      }
+    ],
     "tree_olive": [
       {
         "file": "tree_olive_0.webp",
@@ -6010,6 +6096,528 @@
         "h": 58,
         "anchorX": 39,
         "anchorY": 38.3
+      }
+    ],
+    "tree_felled_generic": [
+      {
+        "file": "tree_felled_generic_0.webp",
+        "w": 80,
+        "h": 29,
+        "anchorX": 63,
+        "anchorY": 16.5
+      },
+      {
+        "file": "tree_felled_generic_1.webp",
+        "w": 86,
+        "h": 23,
+        "anchorX": 24,
+        "anchorY": 15.8
+      },
+      {
+        "file": "tree_felled_generic_2.webp",
+        "w": 70,
+        "h": 38,
+        "anchorX": 52.5,
+        "anchorY": 28.5
+      },
+      {
+        "file": "tree_felled_generic_3.webp",
+        "w": 98,
+        "h": 29,
+        "anchorX": 53.3,
+        "anchorY": 18.8
+      },
+      {
+        "file": "tree_felled_generic_4.webp",
+        "w": 98,
+        "h": 28,
+        "anchorX": 34.5,
+        "anchorY": 15.8
+      },
+      {
+        "file": "tree_felled_generic_5.webp",
+        "w": 76,
+        "h": 46,
+        "anchorX": 45.8,
+        "anchorY": 25.5
+      }
+    ],
+    "tree_felled_bamboo": [
+      {
+        "file": "tree_felled_bamboo_0.webp",
+        "w": 51,
+        "h": 29,
+        "anchorX": 31.5,
+        "anchorY": 12
+      },
+      {
+        "file": "tree_felled_bamboo_1.webp",
+        "w": 37,
+        "h": 35,
+        "anchorX": 12.8,
+        "anchorY": 21
+      },
+      {
+        "file": "tree_felled_bamboo_2.webp",
+        "w": 50,
+        "h": 23,
+        "anchorX": 24,
+        "anchorY": 15.8
+      },
+      {
+        "file": "tree_felled_bamboo_3.webp",
+        "w": 42,
+        "h": 29,
+        "anchorX": 21,
+        "anchorY": 12.8
+      },
+      {
+        "file": "tree_felled_bamboo_4.webp",
+        "w": 44,
+        "h": 32,
+        "anchorX": 23.3,
+        "anchorY": 17.3
+      },
+      {
+        "file": "tree_felled_bamboo_5.webp",
+        "w": 62,
+        "h": 33,
+        "anchorX": 31.5,
+        "anchorY": 18
+      },
+      {
+        "file": "tree_felled_bamboo_6.webp",
+        "w": 48,
+        "h": 40,
+        "anchorX": 21.8,
+        "anchorY": 22.5
+      },
+      {
+        "file": "tree_felled_bamboo_7.webp",
+        "w": 50,
+        "h": 36,
+        "anchorX": 27.8,
+        "anchorY": 24
+      },
+      {
+        "file": "tree_felled_bamboo_8.webp",
+        "w": 52,
+        "h": 32,
+        "anchorX": 19.5,
+        "anchorY": 16.5
+      }
+    ],
+    "tree_felled_baobab": [
+      {
+        "file": "tree_felled_baobab_0.webp",
+        "w": 63,
+        "h": 74,
+        "anchorX": 32.3,
+        "anchorY": 57.8
+      },
+      {
+        "file": "tree_felled_baobab_1.webp",
+        "w": 59,
+        "h": 68,
+        "anchorX": 31.5,
+        "anchorY": 56.3
+      },
+      {
+        "file": "tree_felled_baobab_2.webp",
+        "w": 51,
+        "h": 73,
+        "anchorX": 29.3,
+        "anchorY": 57.8
+      },
+      {
+        "file": "tree_felled_baobab_3.webp",
+        "w": 78,
+        "h": 69,
+        "anchorX": 30,
+        "anchorY": 50.3
+      },
+      {
+        "file": "tree_felled_baobab_4.webp",
+        "w": 68,
+        "h": 59,
+        "anchorX": 41.3,
+        "anchorY": 46.5
+      },
+      {
+        "file": "tree_felled_baobab_5.webp",
+        "w": 69,
+        "h": 69,
+        "anchorX": 32.3,
+        "anchorY": 51
+      },
+      {
+        "file": "tree_felled_baobab_6.webp",
+        "w": 77,
+        "h": 62,
+        "anchorX": 16.5,
+        "anchorY": 55.5
+      },
+      {
+        "file": "tree_felled_baobab_7.webp",
+        "w": 77,
+        "h": 59,
+        "anchorX": 60.8,
+        "anchorY": 38.3
+      },
+      {
+        "file": "tree_felled_baobab_8.webp",
+        "w": 57,
+        "h": 71,
+        "anchorX": 23.3,
+        "anchorY": 45
+      },
+      {
+        "file": "tree_felled_baobab_9.webp",
+        "w": 52,
+        "h": 47,
+        "anchorX": 23.3,
+        "anchorY": 35.3
+      },
+      {
+        "file": "tree_felled_baobab_10.webp",
+        "w": 52,
+        "h": 44,
+        "anchorX": 18.8,
+        "anchorY": 29.3
+      },
+      {
+        "file": "tree_felled_baobab_11.webp",
+        "w": 52,
+        "h": 43,
+        "anchorX": 21.8,
+        "anchorY": 30
+      },
+      {
+        "file": "tree_felled_baobab_12.webp",
+        "w": 49,
+        "h": 47,
+        "anchorX": 26.3,
+        "anchorY": 33
+      },
+      {
+        "file": "tree_felled_baobab_13.webp",
+        "w": 54,
+        "h": 41,
+        "anchorX": 24,
+        "anchorY": 30
+      },
+      {
+        "file": "tree_felled_baobab_14.webp",
+        "w": 58,
+        "h": 43,
+        "anchorX": 31.5,
+        "anchorY": 30
+      }
+    ],
+    "tree_felled_lush_bamboo": [
+      {
+        "file": "tree_felled_lush_bamboo_0.webp",
+        "w": 58,
+        "h": 50,
+        "anchorX": 25.5,
+        "anchorY": 33
+      },
+      {
+        "file": "tree_felled_lush_bamboo_1.webp",
+        "w": 61,
+        "h": 53,
+        "anchorX": 32.3,
+        "anchorY": 37.5
+      },
+      {
+        "file": "tree_felled_lush_bamboo_2.webp",
+        "w": 59,
+        "h": 50,
+        "anchorX": 31.5,
+        "anchorY": 39.8
+      },
+      {
+        "file": "tree_felled_lush_bamboo_3.webp",
+        "w": 65,
+        "h": 60,
+        "anchorX": 28.5,
+        "anchorY": 43.5
+      }
+    ],
+    "tree_scenario_a": [
+      {
+        "file": "tree_scenario_a_0.webp",
+        "w": 84,
+        "h": 110,
+        "anchorX": 39.4,
+        "anchorY": 107.3
+      },
+      {
+        "file": "tree_scenario_a_1.webp",
+        "w": 80,
+        "h": 106,
+        "anchorX": 42.5,
+        "anchorY": 102
+      },
+      {
+        "file": "tree_scenario_a_2.webp",
+        "w": 80,
+        "h": 111,
+        "anchorX": 44.7,
+        "anchorY": 107.3
+      }
+    ],
+    "tree_scenario_b": [
+      {
+        "file": "tree_scenario_b_0.webp",
+        "w": 76,
+        "h": 126,
+        "anchorX": 37.9,
+        "anchorY": 123
+      },
+      {
+        "file": "tree_scenario_b_1.webp",
+        "w": 83,
+        "h": 121,
+        "anchorX": 40.2,
+        "anchorY": 116.3
+      },
+      {
+        "file": "tree_scenario_b_2.webp",
+        "w": 84,
+        "h": 124,
+        "anchorX": 44,
+        "anchorY": 120.8
+      }
+    ],
+    "tree_scenario_c": [
+      {
+        "file": "tree_scenario_c_0.webp",
+        "w": 82,
+        "h": 123,
+        "anchorX": 39.3,
+        "anchorY": 117.8
+      },
+      {
+        "file": "tree_scenario_c_1.webp",
+        "w": 83,
+        "h": 119,
+        "anchorX": 42.8,
+        "anchorY": 115.5
+      },
+      {
+        "file": "tree_scenario_c_2.webp",
+        "w": 65,
+        "h": 125,
+        "anchorX": 30.6,
+        "anchorY": 119.3
+      }
+    ],
+    "tree_scenario_d": [
+      {
+        "file": "tree_scenario_d_0.webp",
+        "w": 87,
+        "h": 97,
+        "anchorX": 42.6,
+        "anchorY": 93.8
+      },
+      {
+        "file": "tree_scenario_d_1.webp",
+        "w": 84,
+        "h": 100,
+        "anchorX": 45.9,
+        "anchorY": 97.5
+      },
+      {
+        "file": "tree_scenario_d_2.webp",
+        "w": 96,
+        "h": 93,
+        "anchorX": 52.1,
+        "anchorY": 90
+      }
+    ],
+    "tree_scenario_e": [
+      {
+        "file": "tree_scenario_e_0.webp",
+        "w": 70,
+        "h": 128,
+        "anchorX": 36.5,
+        "anchorY": 124.5
+      },
+      {
+        "file": "tree_scenario_e_1.webp",
+        "w": 63,
+        "h": 127,
+        "anchorX": 27.5,
+        "anchorY": 123.8
+      },
+      {
+        "file": "tree_scenario_e_2.webp",
+        "w": 62,
+        "h": 128,
+        "anchorX": 35,
+        "anchorY": 124.5
+      }
+    ],
+    "tree_scenario_f": [
+      {
+        "file": "tree_scenario_f_0.webp",
+        "w": 83,
+        "h": 136,
+        "anchorX": 66.1,
+        "anchorY": 130.5
+      },
+      {
+        "file": "tree_scenario_f_1.webp",
+        "w": 65,
+        "h": 127,
+        "anchorX": 47.5,
+        "anchorY": 123
+      },
+      {
+        "file": "tree_scenario_f_2.webp",
+        "w": 86,
+        "h": 123,
+        "anchorX": 16.4,
+        "anchorY": 116.3
+      }
+    ],
+    "tree_scenario_g": [
+      {
+        "file": "tree_scenario_g_0.webp",
+        "w": 79,
+        "h": 135,
+        "anchorX": 44.4,
+        "anchorY": 131.3
+      },
+      {
+        "file": "tree_scenario_g_1.webp",
+        "w": 77,
+        "h": 134,
+        "anchorX": 39.3,
+        "anchorY": 128.3
+      },
+      {
+        "file": "tree_scenario_g_2.webp",
+        "w": 83,
+        "h": 134,
+        "anchorX": 42.3,
+        "anchorY": 125.3
+      }
+    ],
+    "tree_scenario_h": [
+      {
+        "file": "tree_scenario_h_0.webp",
+        "w": 80,
+        "h": 135,
+        "anchorX": 44.6,
+        "anchorY": 131.3
+      },
+      {
+        "file": "tree_scenario_h_1.webp",
+        "w": 77,
+        "h": 134,
+        "anchorX": 39.3,
+        "anchorY": 128.3
+      },
+      {
+        "file": "tree_scenario_h_2.webp",
+        "w": 83,
+        "h": 134,
+        "anchorX": 42.3,
+        "anchorY": 125.3
+      }
+    ],
+    "tree_scenario_i": [
+      {
+        "file": "tree_scenario_i_0.webp",
+        "w": 122,
+        "h": 134,
+        "anchorX": 66.3,
+        "anchorY": 125.3
+      },
+      {
+        "file": "tree_scenario_i_1.webp",
+        "w": 117,
+        "h": 128,
+        "anchorX": 48.9,
+        "anchorY": 122.3
+      },
+      {
+        "file": "tree_scenario_i_2.webp",
+        "w": 106,
+        "h": 131,
+        "anchorX": 64.1,
+        "anchorY": 123.8
+      }
+    ],
+    "tree_scenario_j": [
+      {
+        "file": "tree_scenario_j_0.webp",
+        "w": 81,
+        "h": 99,
+        "anchorX": 44.6,
+        "anchorY": 95.3
+      },
+      {
+        "file": "tree_scenario_j_1.webp",
+        "w": 82,
+        "h": 102,
+        "anchorX": 45.2,
+        "anchorY": 98.3
+      },
+      {
+        "file": "tree_scenario_j_2.webp",
+        "w": 81,
+        "h": 99,
+        "anchorX": 44.2,
+        "anchorY": 95.3
+      }
+    ],
+    "tree_scenario_k": [
+      {
+        "file": "tree_scenario_k_0.webp",
+        "w": 78,
+        "h": 104,
+        "anchorX": 43,
+        "anchorY": 99.8
+      },
+      {
+        "file": "tree_scenario_k_1.webp",
+        "w": 84,
+        "h": 103,
+        "anchorX": 43.6,
+        "anchorY": 99
+      },
+      {
+        "file": "tree_scenario_k_2.webp",
+        "w": 83,
+        "h": 103,
+        "anchorX": 39.3,
+        "anchorY": 99.8
+      }
+    ],
+    "tree_scenario_l": [
+      {
+        "file": "tree_scenario_l_0.webp",
+        "w": 92,
+        "h": 92,
+        "anchorX": 49.7,
+        "anchorY": 88.5
+      },
+      {
+        "file": "tree_scenario_l_1.webp",
+        "w": 89,
+        "h": 91,
+        "anchorX": 52.8,
+        "anchorY": 87.8
+      },
+      {
+        "file": "tree_scenario_l_2.webp",
+        "w": 85,
+        "h": 91,
+        "anchorX": 34.8,
+        "anchorY": 86.3
       }
     ],
     "tree_bush_d": [

@@ -478,6 +478,7 @@ const treeSpecs = {
   tree_dragon: "n_tree_dragon_x1.sld",
   tree_birch: "n_tree_birch_x1.sld",
   tree_cypress: "n_tree_cypress_x1.sld",
+  tree_cypress_decorative: "n_tree_cypress_decorative_x1.sld",
   tree_olive: "n_tree_olive_x1.sld",
   tree_dead: "n_tree_dead_x1.sld",
   tree_spruce: "n_tree_spruce_x1.sld",
@@ -492,6 +493,22 @@ const treeSpecs = {
   tree_bush_a: "n_tree_bush_a_x1.sld",
   tree_bush_b: "n_tree_bush_b_x1.sld",
   tree_bush_c: "n_tree_bush_c_x1.sld",
+  tree_felled_generic: "n_tree_felled_generic_x1.sld",
+  tree_felled_bamboo: "n_tree_felled_bamboo_x1.sld",
+  tree_felled_baobab: "n_tree_felled_baobab_x1.sld",
+  tree_felled_lush_bamboo: "n_tree_felled_lush_bamboo_x1.sld",
+  tree_scenario_a: "n_tree_scenario_a_x1.sld",
+  tree_scenario_b: "n_tree_scenario_b_x1.sld",
+  tree_scenario_c: "n_tree_scenario_c_x1.sld",
+  tree_scenario_d: "n_tree_scenario_d_x1.sld",
+  tree_scenario_e: "n_tree_scenario_e_x1.sld",
+  tree_scenario_f: "n_tree_scenario_f_x1.sld",
+  tree_scenario_g: "n_tree_scenario_g_x1.sld",
+  tree_scenario_h: "n_tree_scenario_h_x1.sld",
+  tree_scenario_i: "n_tree_scenario_i_x1.sld",
+  tree_scenario_j: "n_tree_scenario_j_x1.sld",
+  tree_scenario_k: "n_tree_scenario_k_x1.sld",
+  tree_scenario_l: "n_tree_scenario_l_x1.sld",
   tree_bush_d: "n_tree_bush_d_x1.sld",
 };
 
@@ -513,7 +530,7 @@ for (const [key, fname] of Object.entries(treeSpecs)) {
     continue;
   }
   const frames = decodeSLD(full, 999, TREE_SCALE);
-  const isBushOrReed = key.startsWith("tree_bush_") || key.startsWith("tree_reeds");
+  const isBushOrReed = key.startsWith("tree_bush_") || key.startsWith("tree_reeds") || key.startsWith("tree_felled_");
   treeManifest.groups[key] = [];
   for (let idx = 0; idx < frames.length; idx++) {
     const fr = frames[idx];
