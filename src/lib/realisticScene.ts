@@ -341,14 +341,7 @@ function loadAnimalImage(key: string): Promise<HTMLImageElement | null> {
   return p;
 }
 
-function pickCliffBiome(
-  typeId: number,
-  x: number,
-  y: number,
-  tiles: Array<{ terrain_type?: number }> | undefined,
-  sizeX: number,
-  sizeY: number
-): CliffBiome {
+function pickCliffBiome(typeId: number): CliffBiome {
   if (typeId >= 2190 && typeId <= 2198) return "short_marble";
   if (typeId >= 2199 && typeId <= 2207) return "short_default";
   if (typeId >= 2208 && typeId <= 2216) return "short_sand";
@@ -360,11 +353,6 @@ function pickCliffBiome(
   if (typeId >= 2178 && typeId <= 2186) return "marble";
   if (typeId >= 2651 && typeId <= 2659) return "terrace";
 
-  const tx = Math.max(0, Math.min(sizeX - 1, Math.floor(x)));
-  const ty = Math.max(0, Math.min(sizeY - 1, Math.floor(y)));
-  const tex = getTerrainTextureName(tiles?.[ty * sizeX + tx]?.terrain_type);
-  if (tex.startsWith("g_sn") || tex.startsWith("g_ic")) return "snow";
-  if (tex.startsWith("g_ds") || tex.startsWith("g_bc") || tex.startsWith("g_pal")) return "sand";
   return "default";
 }
 
@@ -523,7 +511,7 @@ export async function renderRealisticObjects(opts: {
         depth: p.y,
         objectId: typeof obj.object_id === "number" ? obj.object_id : 0,
         typeId: tid,
-        biome: pickCliffBiome(tid, obj.x, obj.y, tiles, sizeX, sizeY),
+        biome: pickCliffBiome(tid),
       });
     } else if (OBSTACLE_ID_TO_KEY[tid]) {
       const p = toOffscreen(obj.x, obj.y);
