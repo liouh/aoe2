@@ -246,6 +246,7 @@ export function Minimap({
     [selectedPlayerIds]
   );
   const [realisticProgress, setRealisticProgress] = useState<number | null>(null);
+  const [realisticLoaded, setRealisticLoaded] = useState(false);
   const [realisticTerrainVersion, setRealisticTerrainVersion] = useState(0);
   const obstacleCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const resourceCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -504,11 +505,11 @@ export function Minimap({
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <Toggle
-          label={realisticProgress !== null ? `Realistic map (${realisticProgress}%)` : "Realistic map"}
+          label={realisticProgress !== null ? `Realistic map (${realisticProgress}% loaded)` : "Realistic map"}
           checked={realisticMode}
           onChange={setRealisticMode}
         />
-        {realisticMode && minimapViewFilters.includes("resources") && (
+        {realisticMode && realisticLoaded && minimapViewFilters.includes("resources") && (
           <Toggle
             label="Small trees"
             checked={smallTrees}
@@ -517,7 +518,7 @@ export function Minimap({
         )}
       </div>
     </div>
-  ), [minimapViewOptions, minimapViewFilters, viewSelectOptions, currentViewId, realisticMode, realisticProgress, smallTrees, players.length, playerSelectOptions, playerFilter]);
+  ), [minimapViewOptions, minimapViewFilters, viewSelectOptions, currentViewId, realisticMode, realisticProgress, realisticLoaded, smallTrees, players.length, playerSelectOptions, playerFilter]);
 
   const fullscreenButton = (extraClass = "") => (
     <button
@@ -704,6 +705,7 @@ export function Minimap({
     realisticTerrainCanvasRef.current = null;
     realisticObjectsCanvasRef.current = null;
     realisticObjectsKeyRef.current = "";
+    setRealisticLoaded(false);
     obstacleCanvasRef.current = null;
     resourceCanvasRef.current = null;
     relicCanvasRef.current = null;
@@ -715,6 +717,7 @@ export function Minimap({
   useEffect(() => {
     if (!realisticMode) {
       setRealisticProgress(null);
+      setRealisticLoaded(false);
       return;
     }
     const sizeX = mapInfo?.size_x;
@@ -730,6 +733,7 @@ export function Minimap({
       (!realisticObjectsCanvasRef.current || realisticObjectsKeyRef.current !== objectsKey);
     if (!needTerrain && !needObjects) {
       setRealisticProgress(null);
+      setRealisticLoaded(true);
       return;
     }
 
@@ -746,6 +750,7 @@ export function Minimap({
     const terrainWidth = (sizeX + sizeY) * BASE_TERRAIN_SCALE * 0.5;
     const terrainHeight = (sizeX + sizeY) * BASE_TERRAIN_SCALE * 0.25;
 
+    let pass = 1;
     const progress = {
       terrain: [0, 0] as [number, number],
       objects: [0, 0] as [number, number],
@@ -755,7 +760,11 @@ export function Minimap({
       const total = progress.terrain[1] + progress.objects[1];
       if (total > 0) {
         const loaded = progress.terrain[0] + progress.objects[0];
-        setRealisticProgress(Math.min(100, Math.round((loaded / total) * 100)));
+        const ratio = Math.min(1, loaded / total);
+        const pct = shouldPreloadSmall
+          ? Math.round((pass === 1 ? ratio : 1 + ratio) * 50)
+          : Math.round(ratio * 100);
+        setRealisticProgress(Math.min(100, pct));
       }
     };
     setRealisticProgress(0);
@@ -824,13 +833,15 @@ export function Minimap({
 
       if (!shouldPreloadSmall) {
         setRealisticProgress(null);
+        setRealisticLoaded(true);
         return;
       }
 
       // Second pass: load full tree sprites in the background and swap them in.
+      pass = 2;
       progress.terrain = [0, 0];
       progress.objects = [0, 0];
-      setRealisticProgress(0);
+      setRealisticProgress(50);
       void renderRealisticObjects({
         replay,
         mapResources,
@@ -856,6 +867,7 @@ export function Minimap({
           realisticObjectsCanvasRef.current = canvas ?? null;
           realisticObjectsKeyRef.current = objectsKey;
           setRealisticProgress(null);
+          setRealisticLoaded(true);
           setRealisticTerrainVersion((v) => v + 1);
         })
         .catch((err) => {
