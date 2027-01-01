@@ -757,28 +757,43 @@ export async function renderRealisticObjects(opts: {
     relic: "#ffffff",
   };
 
-  // Faint gray grid-tile shadows beneath all trees (batched in one pass so they
-  // sit behind trunks/canopies without overlapping seams).
-  ctx.save();
-  ctx.globalAlpha = 0.5;
-  ctx.fillStyle = ANIMAL_CLASSIC_COLORS.decorative;
-  ctx.beginPath();
-  for (const item of items) {
-    if (item.kind !== "tree") continue;
-    const tx = Math.floor(item.x);
-    const ty = Math.floor(item.y);
-    const p1 = toOffscreen(tx, ty);
-    const p2 = toOffscreen(tx + 1, ty);
-    const p3 = toOffscreen(tx + 1, ty + 1);
-    const p4 = toOffscreen(tx, ty + 1);
-    ctx.moveTo(p1.x, p1.y);
-    ctx.lineTo(p2.x, p2.y);
-    ctx.lineTo(p3.x, p3.y);
-    ctx.lineTo(p4.x, p4.y);
-    ctx.closePath();
+  // Pre-bake a single 1:1 sprite containing the small tree + its translucent grid-tile shadow
+  // so rendering thousands of small trees is a single drawImage blit per tree with no path fill.
+  let bakedSmallTree: { canvas: HTMLCanvasElement; anchorX: number; anchorY: number } | null = null;
+  if (smallTrees && needTrees && treeManifest) {
+    const fr = treeManifest.groups[SMALL_TREE_SPECIES]?.[SMALL_TREE_FRAME_INDEX];
+    const img = fr && treeImages.get(fr.file);
+    if (fr && img) {
+      const s = treeScale * SMALL_TREE_SCALE;
+      const halfW = effScale * 0.5;
+      const halfH = effScale * 0.25;
+      const minX = Math.min(-halfW, -fr.anchorX * s);
+      const maxX = Math.max(halfW, (fr.w - fr.anchorX) * s);
+      const minY = Math.min(-halfH, -fr.anchorY * s);
+      const maxY = Math.max(halfH, (fr.h - fr.anchorY) * s);
+      const bCanvas = document.createElement("canvas");
+      bCanvas.width = Math.max(1, Math.ceil(maxX - minX));
+      bCanvas.height = Math.max(1, Math.ceil(maxY - minY));
+      const bCtx = bCanvas.getContext("2d");
+      if (bCtx) {
+        const ax = -minX;
+        const ay = -minY;
+        bCtx.save();
+        bCtx.globalAlpha = 0.2;
+        bCtx.fillStyle = "#000000";
+        bCtx.beginPath();
+        bCtx.moveTo(ax, ay - halfH);
+        bCtx.lineTo(ax + halfW, ay);
+        bCtx.lineTo(ax, ay + halfH);
+        bCtx.lineTo(ax - halfW, ay);
+        bCtx.closePath();
+        bCtx.fill();
+        bCtx.restore();
+        bCtx.drawImage(img, ax - fr.anchorX * s, ay - fr.anchorY * s, fr.w * s, fr.h * s);
+        bakedSmallTree = { canvas: bCanvas, anchorX: ax, anchorY: ay };
+      }
+    }
   }
-  ctx.fill();
-  ctx.restore();
 
   // Color-coded grid-tile shadows beneath land animals (player color if owned, else group color).
   const getAnimalDrawColor = (item: { group: AnimalGroup; playerId: number }) =>
@@ -912,6 +927,14 @@ export async function renderRealisticObjects(opts: {
     } else if (item.kind === "fallback") {
       drawTileBlock(item.x, item.y, item.w, item.h, "#713600", "rgba(0,0,0,0.35)");
     } else if (item.kind === "tree") {
+      if (smallTrees && bakedSmallTree) {
+        ctx.drawImage(
+          bakedSmallTree.canvas,
+          item.sx - bakedSmallTree.anchorX,
+          item.sy - bakedSmallTree.anchorY
+        );
+        continue;
+      }
       const fr = getTreeFrame(item.species, item.seed);
       const img = fr && treeImages.get(fr.file);
       if (!fr || !img) {
