@@ -381,8 +381,8 @@ export function Minimap({
       { id: "footprints", label: "Buildings" },
       { id: "farms", label: "▸ Farms + fish traps" },
       { id: "icons", label: "▸ Building icons" },
-      { id: "gatherpoints", label: "Gather points" },
       { id: "flares", label: "Flares" },
+      { id: "gatherpoints", label: "Gather points" },
       { id: "moves", label: "Unit movements" },
     );
     return opts;
