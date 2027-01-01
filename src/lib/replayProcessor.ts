@@ -2081,6 +2081,11 @@ export const buildTimeline = (
         return;
       }
 
+      const raw: Record<string, unknown> = { ...(payload ?? {}), ...data };
+      if (category === "market" && (pickNumber(raw.amount) ?? 0) <= 0) {
+        return;
+      }
+
       const id = `${actionType}-${playerId}-${index}`;
       events.push({
         id,
@@ -2095,7 +2100,7 @@ export const buildTimeline = (
         unitTypeId,
         buildingTypeId,
         techId,
-        raw: { ...(payload ?? {}), ...data },
+        raw,
       });
     });
 
