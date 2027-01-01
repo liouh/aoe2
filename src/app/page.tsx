@@ -273,6 +273,9 @@ export default function Home() {
         extractCliffFacets(buffer),
       ]);
       const parsed = normalizeReplay(parsedRaw);
+      if (!parsed?.chapters || parsed.chapters.length === 0) {
+        throw new Error("Invalid or unsupported replay file");
+      }
 
       if (typeof window !== "undefined") {
         (window as any).__aoe2rec = parsed;
@@ -303,7 +306,7 @@ export default function Home() {
 
       resetGameState();
     } catch (err) {
-      setError(filename);
+      setError(err instanceof Error && err.message ? `${err.message}: ${filename}` : filename);
       setLoading(false);
     }
   };
@@ -313,14 +316,19 @@ export default function Home() {
 
     const reader = new FileReader();
     reader.addEventListener("loadend", async () => {
-      let buffer = reader.result as ArrayBuffer;
-      let filename = file.name;
+      try {
+        let buffer = reader.result as ArrayBuffer;
+        let filename = file.name;
 
-      const unzipped = await ensureUnzipped(buffer, filename);
-      buffer = unzipped.buffer;
-      filename = unzipped.filename;
+        const unzipped = await ensureUnzipped(buffer, filename);
+        buffer = unzipped.buffer;
+        filename = unzipped.filename;
 
-      await loadReplayData(buffer, filename);
+        await loadReplayData(buffer, filename);
+      } catch (err) {
+        setError(err instanceof Error && err.message ? `${err.message}: ${file.name}` : file.name);
+        setLoading(false);
+      }
     });
     reader.readAsArrayBuffer(file);
   };

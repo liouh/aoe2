@@ -10,6 +10,7 @@ export async function ensureUnzipped(
   buffer: ArrayBuffer,
   filename: string
 ): Promise<{ buffer: ArrayBuffer; filename: string }> {
+  if (buffer.byteLength < 4) return { buffer, filename };
   const uint8 = new Uint8Array(buffer, 0, 4);
   // ZIP magic number: PK\x03\x04
   if (
@@ -18,20 +19,23 @@ export async function ensureUnzipped(
     uint8[2] === 0x03 &&
     uint8[3] === 0x04
   ) {
+    let zip: JSZip;
     try {
-      const zip = await JSZip.loadAsync(buffer);
-      const recordFile = Object.values(zip.files).find((f) =>
-        f.name.toLowerCase().endsWith(".aoe2record")
-      );
-      if (recordFile) {
-        return {
-          buffer: await recordFile.async("arraybuffer"),
-          filename: recordFile.name,
-        };
-      }
+      zip = await JSZip.loadAsync(buffer);
     } catch (e) {
-      console.error("Failed to extract ZIP:", e);
+      const msg = e instanceof Error ? e.message : "Failed to extract ZIP";
+      throw new Error(msg);
     }
+    const recordFile = Object.values(zip.files).find((f) =>
+      f.name.toLowerCase().endsWith(".aoe2record")
+    );
+    if (!recordFile) {
+      throw new Error("No .aoe2record file found in ZIP");
+    }
+    return {
+      buffer: await recordFile.async("arraybuffer"),
+      filename: recordFile.name,
+    };
   }
   return { buffer, filename };
 }
