@@ -274,11 +274,15 @@ export function TimelineTab({
         if (!preset) return null;
 
         const feudalTime = preset.ageTimings.Feudal;
+        const castleTime = preset.ageTimings.Castle;
         const darkAgeEnd = feudalTime !== undefined ? Math.max(0, feudalTime - 130) : undefined;
-        const presetSpans: { start: number; end: number; label: string }[] = [];
+        const presetSpans: { start: number; end: number; label: string; footer?: string }[] = [];
+        let villCount = 3;
         if (darkAgeEnd !== undefined && darkAgeEnd > 0) {
           let prevEnd = 0;
-          let villCount = 3;
+          const FOOD_TYPES = new Set(["sheep", "boar", "hunt", "berries", "chickens", "fish", "farm", "farms"]);
+          const WOOD_TYPES = new Set(["wood", "straggler trees"]);
+          const darkResourceCounts = new Map<string, number>([["food", 3]]);
           for (const ev of preset.events) {
             if (ev.time > darkAgeEnd + 1) break;
             const rawLabel = String(ev.raw?.label ?? ev.type ?? "");
@@ -286,6 +290,15 @@ export function TimelineTab({
             const isLoom = ev.category === "research" && rawLabel.toLowerCase() === "loom";
             if (!isVill && !isLoom) continue;
             const amount = typeof ev.raw?.amount === "number" && ev.raw.amount > 0 ? ev.raw.amount : 1;
+            if (isVill) {
+              const parenMatch = rawLabel.match(/\(([^)]+)\)/);
+              if (parenMatch) {
+                const parts = parenMatch[1].split("→").map((p) => p.trim().toLowerCase());
+                const rawDest = parts[parts.length - 1];
+                const dest = FOOD_TYPES.has(rawDest) ? "food" : WOOD_TYPES.has(rawDest) ? "wood" : rawDest;
+                if (dest) darkResourceCounts.set(dest, (darkResourceCounts.get(dest) ?? 0) + amount);
+              }
+            }
             for (let k = 0; k < amount; k++) {
               const start = Math.max(ev.time, prevEnd);
               const end = Math.min(start + 25, darkAgeEnd);
@@ -309,10 +322,75 @@ export function TimelineTab({
             }
           }
           if (feudalTime !== undefined && feudalTime > darkAgeEnd) {
+            const order = ["wood", "food", "gold", "stone"];
+            const summaryLines = Array.from(darkResourceCounts.entries())
+              .filter(([, count]) => count > 0)
+              .sort(([a], [b]) => {
+                const ia = order.indexOf(a);
+                const ib = order.indexOf(b);
+                return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+              })
+              .map(([res, count]) => `${count} on ${res}`);
+            const feudalFooter =
+              summaryLines.length > 0
+                ? `${summaryLines.join("\n")}\n${villCount} total villagers at start of Feudal`
+                : undefined;
             presetSpans.push({
               start: darkAgeEnd,
               end: feudalTime,
               label: "Feudal Age",
+              footer: feudalFooter,
+            });
+          }
+        }
+
+        if (feudalTime !== undefined) {
+          const castleResearchStart =
+            castleTime !== undefined ? Math.max(feudalTime, castleTime - 160) : Infinity;
+          let prevEnd = feudalTime;
+          for (const ev of preset.events) {
+            if (ev.time < feudalTime - 1) continue;
+            if (ev.time > castleResearchStart + 1) break;
+            const rawLabel = String(ev.raw?.label ?? ev.type ?? "");
+            const lower = rawLabel.toLowerCase();
+            const isVill = ev.category === "train" && lower.includes("villager");
+            const isLoom = ev.category === "research" && lower === "loom";
+            const isTownWatch = ev.category === "research" && lower === "town watch";
+            const isWheelbarrow = ev.category === "research" && lower === "wheelbarrow";
+            if (!isVill && !isLoom && !isTownWatch && !isWheelbarrow) continue;
+            const durationSec = isWheelbarrow ? 75 : 25;
+            const amount = typeof ev.raw?.amount === "number" && ev.raw.amount > 0 ? ev.raw.amount : 1;
+            for (let k = 0; k < amount; k++) {
+              const start = Math.max(ev.time, prevEnd);
+              const end =
+                castleTime !== undefined
+                  ? Math.min(start + durationSec, castleResearchStart)
+                  : start + durationSec;
+              if (end > start) {
+                let spanLabel: string;
+                if (isLoom || isTownWatch || isWheelbarrow) {
+                  spanLabel = rawLabel;
+                } else if (rawLabel.includes("#")) {
+                  spanLabel = rawLabel;
+                } else {
+                  villCount++;
+                  spanLabel = `Villager #${villCount}`;
+                }
+                presetSpans.push({
+                  start,
+                  end,
+                  label: spanLabel,
+                });
+                prevEnd = end;
+              }
+            }
+          }
+          if (castleTime !== undefined && castleTime > castleResearchStart) {
+            presetSpans.push({
+              start: castleResearchStart,
+              end: castleTime,
+              label: "Castle Age",
+              footer: `${villCount} total villagers at start of Castle`,
             });
           }
         }
@@ -462,15 +540,18 @@ export function TimelineTab({
             {displaySpans.map((span, spanIdx) => (
               <div
                 key={`tc-busy-${spanIdx}`}
-                className={`absolute inset-x-0 ${span.idle ? "" : "bg-emerald-500/[0.07]"} flex items-start justify-end gap-1.5 pr-1.5 overflow-hidden pointer-events-none`}
+                className={`absolute inset-x-0 ${span.idle ? "" : color ? "bg-sky-400/[0.07]" : "bg-emerald-500/[0.07]"} flex items-start justify-end gap-1.5 pr-1.5 overflow-hidden pointer-events-none`}
                 style={{
                   top: `${(span.start / Math.max(timelineDuration, 1)) * 100}%`,
                   height: `${((span.end - span.start) / Math.max(timelineDuration, 1)) * 100}%`,
                 }}
               >
-                <span className="text-[10px] leading-tight text-[color:var(--muted)] opacity-45 select-none truncate">
-                  {span.label}
-                </span>
+                <div className="h-full flex flex-col items-end justify-between text-[10px] leading-tight text-[color:var(--muted)] opacity-45 select-none text-right">
+                  <span className="truncate max-w-full">{span.label}</span>
+                  {"footer" in span && span.footer && (
+                    <span className="whitespace-pre-line pb-1.5">{span.footer}</span>
+                  )}
+                </div>
                 <div className="h-full flex flex-col items-center text-[color:var(--muted)] opacity-35 shrink-0 py-px">
                   <div className="w-1.5 h-px bg-current shrink-0" />
                   <div className="w-px flex-1 bg-current" />
